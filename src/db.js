@@ -10,19 +10,46 @@ const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
-// نسخة احتياطية تلقائية عند كل تشغيل، قبل أي ترقية للمخطط (تُحفظ آخر 7 نسخ في data/backups)
+// مساحة الـ Volume (تظهر في /health وفي السجلات)
+const MB = (n) => Math.round(n / 1048576);
+function fileSize(f) { try { return fs.statSync(f).size; } catch (e) { return 0; } }
+function diskInfo() {
+  const out = { db_mb: MB(fileSize(dbPath) + fileSize(dbPath + '-wal')) };
+  try {
+    const bdir = path.join(dataDir, 'backups');
+    out.backups_mb = MB(fs.readdirSync(bdir).reduce((a, f) => a + fileSize(path.join(bdir, f)), 0));
+  } catch (e) { out.backups_mb = 0; }
+  try {
+    const s = fs.statfsSync(dataDir);
+    out.total_mb = MB(s.blocks * s.bsize); out.free_mb = MB(s.bavail * s.bsize);
+    out.used_pct = s.blocks ? Math.round(100 * (1 - s.bavail / s.blocks)) : null;
+  } catch (e) {}
+  return out;
+}
+
+// نسخة احتياطية تلقائية عند كل تشغيل، قبل أي ترقية للمخطط.
+// تحفظ آخر BACKUP_KEEP نسخ (الافتراضي 3)، وتحذف الأقدم قبل الإنشاء، ولا تنسخ إن لم تكفِ المساحة.
 try {
+  db.pragma('wal_checkpoint(TRUNCATE)'); // يفرّغ ملف -wal المتضخم إلى القاعدة ويعيده للصفر
   const hasData = db.prepare("SELECT COUNT(*) c FROM sqlite_master WHERE type='table' AND name='users'").get().c;
   if (hasData) {
+    const keep = Math.max(1, Math.min(7, parseInt(process.env.BACKUP_KEEP, 10) || 3));
     const bdir = path.join(dataDir, 'backups');
     fs.mkdirSync(bdir, { recursive: true });
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 23);
-    const file = path.join(bdir, `thiqa-${stamp}.db`);
-    db.prepare('VACUUM INTO ?').run(file);
-    const all = fs.readdirSync(bdir).filter((f) => f.endsWith('.db')).sort();
-    all.slice(0, Math.max(0, all.length - 7)).forEach((f) => fs.unlinkSync(path.join(bdir, f)));
+    const old = fs.readdirSync(bdir).filter((f) => f.endsWith('.db')).sort();
+    old.slice(0, Math.max(0, old.length - (keep - 1))).forEach((f) => fs.unlinkSync(path.join(bdir, f)));
+    const d = diskInfo(); const need = fileSize(dbPath) * 1.2 + 20 * 1048576;
     const users = db.prepare('SELECT COUNT(*) c FROM users').get().c;
-    console.log(`✔ نسخة احتياطية: ${file} (${users} مشترك)`);
+    if (d.free_mb != null && d.free_mb * 1048576 < need) {
+      console.warn(`⚠ تخطّي النسخة الاحتياطية: المساحة الحرة ${d.free_mb}MB لا تكفي (القاعدة ${d.db_mb}MB). كبّر الـ Volume. (${users} مشترك)`);
+    } else {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 23);
+      const file = path.join(bdir, `thiqa-${stamp}.db`);
+      db.prepare('VACUUM INTO ?').run(file);
+      console.log(`✔ نسخة احتياطية: ${file} (${users} مشترك)`);
+    }
+    const d2 = diskInfo();
+    console.log(`ℹ المساحة: القاعدة ${d2.db_mb}MB، النسخ ${d2.backups_mb}MB، الحر ${d2.free_mb}MB من ${d2.total_mb}MB (${d2.used_pct}%)`);
   }
 } catch (e) {
   console.error('✖ فشل النسخ الاحتياطي:', e.message);
@@ -295,4 +322,4 @@ function publicName(u) {
 
 const ACCOUNT_TYPES = { zaincash: 'زين كاش', qicard: 'كي كارد', bank: 'حساب مصرفي', other: 'أخرى' };
 
-module.exports = { dbPath, getSetting, setSetting, SETTINGS, db, dataDir, newRef, audit, upsertUser, getBalance, maskName, publicName, ACCOUNT_TYPES };
+module.exports = { diskInfo, dbPath,getSetting, setSetting, SETTINGS, db, dataDir, newRef, audit, upsertUser, getBalance, maskName, publicName, ACCOUNT_TYPES };

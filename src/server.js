@@ -16,7 +16,8 @@ function createServer(bot, status = {}) {
   app.get('/health', (req, res) => {
     let users = null;
     try { users = db.prepare('SELECT COUNT(*) c FROM users').get().c; } catch (e) {}
-    res.json({ ...status, users, channel: { required: bot.channelLink?.() || null, ...(bot.subState || {}) } });
+    let disk = null; try { disk = require('./db').diskInfo(); } catch (e) {}
+    res.json({ ...status, users, disk, channel: { required: bot.channelLink?.() || null, ...(bot.subState || {}) } });
   });
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '100kb' }));
