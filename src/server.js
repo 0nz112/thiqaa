@@ -16,7 +16,7 @@ function createServer(bot, status = {}) {
   app.get('/health', (req, res) => {
     let users = null;
     try { users = db.prepare('SELECT COUNT(*) c FROM users').get().c; } catch (e) {}
-    let disk = null; try { disk = require('./db').diskInfo(); } catch (e) {}
+    let disk = null; try { disk = require('./storage').report(); } catch (e) {}
     res.json({ ...status, users, disk, channel: { required: bot.channelLink?.() || null, ...(bot.subState || {}) } });
   });
   app.set('trust proxy', 1);
@@ -99,7 +99,7 @@ function createServer(bot, status = {}) {
         bonus: SETTINGS.referralBonus(),
       },
       isAdmin: bot.isAdmin(u.id),
-      config: { license: process.env.LICENSE_TEXT || '', accountTypes: ACCOUNT_TYPES, support: supportLink(), vipTasks: SETTINGS.vipTasks(), minInvest: SETTINGS.minInvest(), maxAnnual: contracts.MAX_ANNUAL() },
+      config: { license: process.env.LICENSE_TEXT || '', accountTypes: ACCOUNT_TYPES, support: supportLink(), vipTasks: SETTINGS.vipTasks(), minInvest: SETTINGS.minInvest(), minWithdraw: SETTINGS.minWithdraw(), maxAnnual: contracts.MAX_ANNUAL() },
     };
   }));
 

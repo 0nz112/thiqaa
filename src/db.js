@@ -303,6 +303,7 @@ const SETTINGS = {
   referralBonus: () => Number(process.env.REFERRAL_BONUS ?? 1000),
   vipTasks: () => Number(process.env.VIP_AUTO_TASKS ?? 20),
   minInvest: () => Number(process.env.MIN_INVEST ?? 125000),
+  minWithdraw: () => Number(process.env.MIN_WITHDRAW ?? 125000),
 };
 
 const getBalance = (userId) => db.prepare('SELECT * FROM balances WHERE user_id = ?').get(userId);

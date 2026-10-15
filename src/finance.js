@@ -53,7 +53,8 @@ const requestWithdrawal = db.transaction((userId, kind, amount, note, ctx) => {
   let held;
   if (kind === 'profit') {
     amount = Math.floor(Number(amount));
-    if (!amount || amount < 1000) fail('أدخل مبلغاً صحيحاً (الحد الأدنى 1,000 د.ع)');
+    const min = SETTINGS.minWithdraw();
+    if (!amount || amount < min) fail(`الحد الأدنى للسحب ${min.toLocaleString('en-US')} د.ع`);
     if (amount > b.available) fail('المبلغ أكبر من رصيدك المتاح');
     held = amount;
   } else if (kind === 'liquidation') {

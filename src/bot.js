@@ -243,6 +243,19 @@ function createBot() {
     return sent;
   };
 
+  // المساحة: /storage يعرض الاستهلاك، و /cleanup يحذف صور إثبات المهام التي تمت مراجعتها
+  const storageText = (r) => `💾 المساحة\n• المستخدم: ${r.used_pct ?? '?'}% (الحر ${fmt(r.free_mb)}MB من ${fmt(r.total_mb)}MB)\n• قاعدة البيانات (الأرصدة والأعضاء): ${r.db_mb}MB\n• النسخ الاحتياطية: ${r.backups_mb}MB\n• صور إثبات المهام: ${r.uploads_mb}MB (${r.upload_files} ملف، منها ${r.pending_proofs} بانتظار المراجعة)`;
+  bot.command('storage', async (ctx) => {
+    if (!isAdmin(ctx.from.id) || ctx.chat.type !== 'private') return;
+    await ctx.reply(storageText(require('./storage').report()) + '\n\nللتنظيف أرسل /cleanup');
+  });
+  bot.command('cleanup', async (ctx) => {
+    if (!isAdmin(ctx.from.id) || ctx.chat.type !== 'private') return;
+    const st = require('./storage');
+    const r = st.cleanup({ days: 0, actor: ctx.from.id });
+    await ctx.reply(`🧹 تم التنظيف: ${r.freed_mb}MB\n• صور إثبات مهام تمت مراجعتها: ${r.proofs}\n• ملفات زائدة: ${r.orphans}\n\nلم يُحذف أي رصيد أو بيانات عضو، والإثباتات التي بانتظار المراجعة باقية.\n\n` + storageText(st.report()));
+  });
+
   bot.command('backup', async (ctx) => {
     if (!isAdmin(ctx.from.id) || ctx.chat.type !== 'private') return;
     const fs = require('fs'); const path = require('path'); const { dataDir } = require('./db');

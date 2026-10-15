@@ -145,6 +145,10 @@ if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#06101D'); tg.setBac
 // ---------------- أدوات ----------------
 const $app = document.getElementById('app');
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+// أرقام عربية/فارسية → إنجليزية، ثم إبقاء الأرقام فقط (كان الحقل يعرض NaN بعد الفاصلة)
+const toDigits = (s) => String(s || '').replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 0x6F0).replace(/[^0-9]/g, '').slice(0, 13);
+const parseNum = (s) => Number(toDigits(s)) || 0;
+function numInput(el) { const v = toDigits(el.value); el.value = v ? Number(v).toLocaleString('en-US') : ''; }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n, cls = '') => `<span class="num ${cls}">${fmt(n)}</span><span class="cur">د.ع</span>`;
 const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n));
@@ -245,7 +249,8 @@ function renderTabs(active) {
 }
 
 async function render() {
-  const hash = location.hash.slice(1) || '/';
+  // تيليغرام يُلحق معاملات التشغيل (?tgWebAppData=…) بعد الرابط في بعض التطبيقات، فنقطعها هنا
+  const hash = location.hash.slice(1).split(/[?&]/)[0] || '/';
   const [, root, id, sub] = hash.split('/');
   const key = '/' + (root || '');
   const fn = routes[key] || routes['/'];
@@ -489,7 +494,7 @@ function openInvestSheet() {
   document.body.appendChild(bg);
   const amt = bg.querySelector('#invAmt');
   amt.addEventListener('input', () => {
-    const v = Number(amt.value.replace(/\D/g, ''));
+    const v = parseNum(amt.value);
     amt.value = v ? fmt(v) : '';
     bg.querySelector('#invTxt').innerHTML = v ? `أنت على وشك تخصيص مبلغ <b class="num">${fmt(v)}</b> د.ع لهذا المشروع.` : 'أدخل المبلغ الذي تريد تخصيصه لهذا المشروع.';
     const plan = bg.querySelector('#invPlan');
@@ -503,7 +508,7 @@ function openInvestSheet() {
   bg.querySelector('#invNo').onclick = () => bg.remove();
   bg.addEventListener('click', (e) => { if (e.target === bg) bg.remove(); });
   bg.querySelector('#invGo').onclick = async (e) => {
-    const v = Number(amt.value.replace(/\D/g, ''));
+    const v = parseNum(amt.value);
     if (!bg.querySelector('#invOk').checked) return toast('يجب الموافقة على الشروط والمخاطر', true);
     e.target.disabled = true;
     try {
@@ -545,7 +550,7 @@ routes['/tasks'] = async (id) => {
 };
 
 function taskDetail(t) {
-  if (!t) return '<div class="empty">المهمة غير موجودة</div>';
+  if (!t) return `<div class="empty">هذه المهمة لم تعد متاحة، ربما أُغلقت أو اكتملت مقاعدها.<br><br><a class="btn btn-ghost btn-sm" href="#/tasks">عرض المهام المتاحة</a></div>`;
   const st = t.my_status;
   let action = '';
   if (!st && t.audience === 'vip' && !ME.user.vip) action = `<div class="note note-info"><span class="badge b-vip">VIP</span><span>هذه المهمة للأعضاء المميزين. أكمل ${ME.config.vipTasks} مهمة مقبولة لتُفتح لك.</span></div>`;
@@ -678,10 +683,12 @@ routes['/withdraw'] = async (kind) => {
     </div>
     <h1>${KIND[k]}</h1>
     ${k === 'profit' ? `
-    <div class="card"><div class="small muted">الرصيد المتاح للسحب</div><div style="font-size:24px;font-weight:700;margin-top:4px">${money(b.available)}</div></div>
+    <div class="card"><div class="small muted">الرصيد المتاح للسحب</div><div style="font-size:24px;font-weight:700;margin-top:4px">${money(b.available)}</div>
+      <div class="small muted" style="margin-top:6px">الحد الأدنى للسحب <span class="num">${fmt(ME.config.minWithdraw || 125000)}</span> د.ع</div></div>
+    ${b.available < (ME.config.minWithdraw || 125000) ? `<div class="note note-info" style="margin-top:10px">${svg('info', 18)}<span>رصيدك المتاح أقل من الحد الأدنى للسحب. يمكنك السحب عندما يصل إلى <b class="num">${fmt(ME.config.minWithdraw || 125000)}</b> د.ع.</span></div>` : ''}
     <form class="stack" style="margin-top:12px" onsubmit="sendRequest(event,'profit')">
-      <label class="f">المبلغ المطلوب (د.ع)<input name="amount" required inputmode="numeric" class="num" style="text-align:right" placeholder="0"
-        oninput="const v=this.value.replace(/\D/g,'');this.value=v?Number(v).toLocaleString('en-US'):''"></label>
+      <label class="f">المبلغ المطلوب (د.ع)<input name="amount" required inputmode="numeric" class="num" style="text-align:right" placeholder="${fmt(ME.config.minWithdraw || 125000)}"
+        oninput="numInput(this)"></label>
       <label class="f">ملاحظة للإدارة (اختياري)<input name="note" maxlength="300"></label>
       <div class="card" style="background:var(--raised)">${dest}</div>
       <button class="btn btn-primary" type="submit" id="rqGo">إرسال الطلب للإدارة</button>
@@ -705,13 +712,13 @@ async function sendRequest(e, kind) {
   const btn = document.getElementById('rqGo');
   btn.disabled = true;
   try {
-    const r = await api('/withdrawals', { json: { kind, amount: Number(String(fd.get('amount') || '').replace(/\D/g, '')), note: fd.get('note') } });
+    const r = await api('/withdrawals', { json: { kind, amount: parseNum(fd.get('amount')), note: fd.get('note') } });
     success();
     $app.innerHTML = `<div class="fade stack" style="padding-top:40px;text-align:center">
       ${svg('shield', 44, '#3FD08C')}<h1>تم إرسال طلبك</h1>
       <p class="muted">رقم الطلب <b class="num">#${r.id}</b></p>
       <p class="small muted" style="line-height:1.9">وصل إشعار للإدارة. تواصل مع الدعم لإتمام الطلب، وبعد التحويل ستصلك رسالة في البوت برقم الإيصال.</p>
-      <button class="btn btn-primary" onclick="requestSupport(${r.id},'${kind}',${Number(String(fd.get('amount') || '').replace(/\D/g, '')) || 0})">التواصل مع الدعم</button>
+      <button class="btn btn-primary" onclick="requestSupport(${r.id},'${kind}',${parseNum(fd.get('amount'))})">التواصل مع الدعم</button>
       <a class="btn btn-ghost" href="#/wallet">العودة إلى المحفظة</a></div>`;
     await loadMe();
   } catch (err) { toast(err.message, true); btn.disabled = false; }
@@ -866,8 +873,8 @@ function formSheet(title, fieldsHtml, submitLabel, onSubmit) {
   bg.querySelector('input,select,textarea')?.focus();
 }
 const amountInput = (name, label, ph = '') => `<label class="f">${label}<input name="${name}" required inputmode="numeric" class="num" style="text-align:right" placeholder="${ph}"
-  oninput="const n=this.value.startsWith('-');const v=this.value.replace(/[^\\d]/g,'');this.value=(n?'-':'')+(v?Number(v).toLocaleString('en-US'):'')"></label>`;
-const num = (v) => Number(String(v || '').replace(/[^\d-]/g, ''));
+  oninput="const n=this.value.startsWith('-');const v=toDigits(this.value);this.value=(n?'-':'')+(v?Number(v).toLocaleString('en-US'):'')"></label>`;
+const num = (v) => (String(v || '').trim().startsWith('-') ? -1 : 1) * parseNum(v);
 async function confirmBox(msg) { return new Promise((r) => tg?.showConfirm ? tg.showConfirm(msg, r) : r(confirm(msg))); }
 const adminBack = (to = '/admin') => backBtn(to);
 const tile = (href, label, count, icon) => `<a href="${href}" class="card" style="text-decoration:none;color:var(--text);display:flex;flex-direction:column;gap:8px">

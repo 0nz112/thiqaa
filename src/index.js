@@ -61,6 +61,7 @@ function startTunnel(port) {
   const app = createServer(bot, status);
   await new Promise((r) => app.listen(port, '0.0.0.0', r));
   say(`✔ الخادم يعمل على المنفذ ${port}`);
+  require('./storage').schedule(); // تنظيف صور إثبات المهام القديمة التي تمت مراجعتها
 
   try {
     await bot.init();
