@@ -50,6 +50,17 @@ p{margin:0}
 .b-ok{background:var(--green-soft);color:var(--green-2)} .b-wait{background:rgba(255,255,255,.07);color:#C8D1DD} .b-bad{background:var(--warn-soft);color:var(--warn)} .b-task{background:var(--task-soft);color:var(--task)}
 .bar{height:8px;border-radius:5px;background:rgba(255,255,255,.07);overflow:hidden;display:flex}
 .bar span{display:block;height:100%}
+.pills{display:flex;gap:5px;direction:rtl}
+.pill{flex:1;height:12px;border-radius:6px;background:rgba(255,255,255,.08);position:relative}
+.pill.paid{background:var(--green)}
+.pill.partial{background:linear-gradient(90deg,var(--warn) 0 50%,var(--green) 50% 100%)}
+.pill.deferred{background:transparent;box-shadow:inset 0 0 0 2px var(--warn)}
+.pill.cancelled{background:repeating-linear-gradient(135deg,rgba(255,255,255,.08) 0 3px,transparent 3px 6px)}
+.pill.current{box-shadow:0 0 0 2px var(--green-2);animation:pulse 1.6s ease-in-out infinite}
+.pill.current.deferred{box-shadow:inset 0 0 0 2px var(--warn),0 0 0 2px var(--green-2)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:8px;border-radius:4px;margin-left:5px;vertical-align:middle}
 .list{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 .li{display:flex;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line)}
 .li:last-child{border-bottom:none}
@@ -89,17 +100,17 @@ nav.tabs a.on{color:var(--green-2)}
 .stage-glow{position:absolute;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,var(--g) 0%,transparent 65%);opacity:.35;filter:blur(10px);animation:glow 4s ease-in-out infinite}
 .stage-badge{position:absolute;top:14px;right:14px;font-size:12.5px;padding:6px 12px;border-radius:999px;background:rgba(25,179,107,.15);color:var(--green-2);border:1px solid var(--green-line)}
 .stage-cap{position:relative;font-size:14px;color:#C3CDD9}
-.note{--nc1:#5B7FB8;--nc2:#24406E;position:relative;width:270px;height:136px;border-radius:14px;color:rgba(255,255,255,.92);background:linear-gradient(135deg,var(--nc1),var(--nc2));box-shadow:0 18px 40px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.18);overflow:hidden;transform-style:preserve-3d;animation:floaty 5s ease-in-out infinite;flex-shrink:0}
-.note::before{content:"";position:absolute;inset:0;background:repeating-radial-gradient(circle at 78% 50%,rgba(255,255,255,.10) 0 1px,transparent 1px 7px),repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 2px,transparent 2px 9px);pointer-events:none}
-.note::after{content:"";position:absolute;top:-20%;bottom:-20%;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-18deg);animation:shine 3.6s ease-in-out infinite}
+.bnote{--nc1:#5B7FB8;--nc2:#24406E;position:relative;width:270px;height:136px;border-radius:14px;color:rgba(255,255,255,.92);background:linear-gradient(135deg,var(--nc1),var(--nc2));box-shadow:0 18px 40px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.18);overflow:hidden;transform-style:preserve-3d;animation:floaty 5s ease-in-out infinite;flex-shrink:0}
+.bnote::before{content:"";position:absolute;inset:0;background:repeating-radial-gradient(circle at 78% 50%,rgba(255,255,255,.10) 0 1px,transparent 1px 7px),repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 2px,transparent 2px 9px);pointer-events:none}
+.bnote::after{content:"";position:absolute;top:-20%;bottom:-20%;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-18deg);animation:shine 3.6s ease-in-out infinite}
 .note-in{position:absolute;inset:8px;border:1.5px solid rgba(255,255,255,.35);border-radius:9px;display:flex;flex-direction:column;justify-content:space-between;padding:8px 12px}
 .note-top,.note-bot{display:flex;justify-content:space-between;font-size:11px;opacity:.9}
 .note-mid{display:flex;align-items:center;justify-content:space-between}
 .note-mark{width:46px;height:46px;color:#fff}
 .note-val{font-size:34px;font-weight:700;letter-spacing:.5px;text-shadow:0 2px 0 rgba(0,0,0,.2)}
-.note.locked{filter:grayscale(1) brightness(.55)}
+.bnote.locked{filter:grayscale(1) brightness(.55)}
 .note-lock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
-.note-sm{width:84px;height:44px;border-radius:7px;animation:none;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.bnote.note-sm{width:84px;height:44px;border-radius:7px;animation:none;box-shadow:0 4px 10px rgba(0,0,0,.35)}
 .note-sm::after{animation:none;display:none}
 .note-sm .note-in{inset:3px;padding:2px 5px;border-width:1px;border-radius:5px}
 .note-sm .note-top,.note-sm .note-bot,.note-sm .note-mark{display:none}
@@ -154,8 +165,40 @@ async function api(path, opts = {}) {
   if (opts.json) { headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(opts.json); }
   const res = await fetch('/api' + path, { method: opts.method || (opts.body ? 'POST' : 'GET'), headers, body: opts.body });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'تعذّر الاتصال بالخادم');
+  if (!res.ok) {
+    const err = new Error(data.error || 'تعذّر الاتصال بالخادم');
+    if (data.needSub) { err.needSub = true; err.channel = data.channel; }
+    throw err;
+  }
   return data;
+}
+
+// ---------------- الاشتراك الإجباري في القناة ----------------
+let SUB_CHANNEL = null;
+function openLinkSmart(url) {
+  haptic();
+  if (/^https:\/\/t\.me\//i.test(url) && tg?.openTelegramLink) return tg.openTelegramLink(url);
+  if (tg?.openLink) return tg.openLink(url);
+  window.open(url, '_blank', 'noopener');
+}
+function subGate(channel) {
+  SUB_CHANNEL = channel;
+  document.getElementById('tabs').innerHTML = '';
+  return `<div class="stack" style="text-align:center;padding-top:40px;align-items:center">
+    <div style="width:84px;height:84px;border-radius:24px;background:var(--surface);border:1px solid var(--line2);display:flex;align-items:center;justify-content:center">${svg('share', 38, '#3FD08C')}</div>
+    <h1 style="margin:10px 0 0">اشترك في قناة ثقة</h1>
+    <p class="muted" style="line-height:1.9;max-width:320px">للمتابعة في المنصة اشترك أولاً في قناتنا الرسمية على تيليغرام. فيها الإعلانات والمهام الجديدة وتحديثات المنصة.</p>
+    ${channel ? `<button class="btn btn-primary" style="width:100%;max-width:340px" onclick="openLinkSmart(SUB_CHANNEL)">الاشتراك في القناة</button>` : ''}
+    <button class="btn btn-ghost" id="subChk" style="width:100%;max-width:340px" onclick="recheckSub()">اشتركت ✅ تحقّق</button>
+  </div>`;
+}
+async function recheckSub() {
+  const b = document.getElementById('subChk'); if (b) b.disabled = true;
+  try {
+    const r = await api('/sub/check', { method: 'POST' });
+    if (r.ok) { success(); ME = null; await loadMe().catch(() => {}); render(); }
+    else { toast('لم نجد اشتراكك بعد. اشترك ثم اضغط مرة أخرى', true); if (b) b.disabled = false; }
+  } catch (e) { toast(e.message, true); if (b) b.disabled = false; }
 }
 
 const TX = {
@@ -215,6 +258,7 @@ async function render() {
     window.scrollTo(0, 0);
     fn.after?.(id, sub);
   } catch (e) {
+    if (e.needSub) { tg?.BackButton?.hide(); $app.innerHTML = `<div class="fade">${subGate(e.channel)}</div>`; return; }
     $app.innerHTML = `<div class="empty">${esc(e.message)}<br><br><button class="btn btn-ghost btn-sm" onclick="render()">إعادة المحاولة</button></div>`;
   }
 }
@@ -286,10 +330,6 @@ routes['/'] = async () => {
     <div class="card stat"><div class="l">مكافآت المهام</div><div class="v tsk"><span class="num">${fmt(b.task_earnings)}</span></div><div class="small faint">من عمل منجز</div></div>
   </div>
 
-<a href="#/activity" class="card row" style="margin-top:10px;text-decoration:none;color:var(--text);gap:14px">
-    ${banknote(250, { small: true })}<span class="grow"><b>مكافآت النشاط</b><br><span class="small muted">مكافأة يومية مجانية حسب نشاطك في المهام</span></span>${svg('back', 16)}
-  </a>
-
   <h2>ادعُ أصدقاءك</h2>
   <div class="card stack">
     <p class="small muted" style="line-height:1.8">احصل على <b class="num pos">${fmt(referral.bonus)}</b> دينار عن كل صديق ينضم عبر رابطك ويُكمل أول مهمة مقبولة.</p>
@@ -317,6 +357,23 @@ function shareReferral() {
   tg?.openTelegramLink ? tg.openTelegramLink(url) : window.open(url);
 }
 
+// ---------------- العقود: شريط المراحل ----------------
+const STAGE_LBL = { paid: 'صُرفت', partial: 'صُرفت جزئياً', deferred: 'مؤجلة', upcoming: 'قادمة', cancelled: 'ملغاة' };
+// items: [{status, current, due_date}] — يعرض حبة لكل مرحلة
+function pillsBar(items, { legend = true } = {}) {
+  const used = new Set(items.map((x) => x.status));
+  return `<div class="pills" role="img" aria-label="${items.filter((x) => ['paid', 'partial'].includes(x.status)).length} من ${items.length} مراحل صُرفت">
+    ${items.map((x) => `<span class="pill ${x.status}${x.current ? ' current' : ''}" title="المرحلة ${x.stage}: ${STAGE_LBL[x.status] || ''}${x.due_date ? ' · ' + dateAr(x.due_date) : ''}"></span>`).join('')}</div>
+    ${legend ? `<div class="legend">${[['paid', 'var(--green)'], ['partial', 'linear-gradient(90deg,var(--warn) 50%,var(--green) 50%)'], ['deferred', 'transparent;box-shadow:inset 0 0 0 1.5px var(--warn)'], ['upcoming', 'rgba(255,255,255,.12)']]
+      .filter(([k]) => used.has(k) || k === 'upcoming').map(([k, c]) => `<span><i style="background:${c}"></i>${STAGE_LBL[k]}</span>`).join('')}</div>` : ''}`;
+}
+// نفس معادلة الخادم: أجزاء متساوية، وآخر مرحلة تأخذ الباقي
+function contractSchedule(amount, stages, pct) {
+  const tp = Math.floor(amount * pct / 100), pp = Math.floor(tp / stages), pc = Math.floor(amount / stages);
+  return Array.from({ length: stages }, (_, i) => ({ stage: i + 1, profit: i === stages - 1 ? tp - pp * (stages - 1) : pp, capital: i === stages - 1 ? amount - pc * (stages - 1) : pc }));
+}
+const pct2 = (v) => Math.round(v * 100) / 100;
+
 // ---------------- الاستثمار ----------------
 routes['/invest'] = async (id) => {
   renderTabs('invest');
@@ -331,15 +388,38 @@ routes['/invest'] = async (id) => {
       <div class="grid3 small">
         <div><div class="muted">المدة</div><b>${p.duration_days} يوماً</b></div>
         <div><div class="muted">المخاطر</div><b class="${RISK[p.risk_level] || ''}">${esc(p.risk_level)}</b></div>
-        <div><div class="muted">العائد</div><b>${esc(p.expected_return)}</b></div>
-      </div></a>`;
+        <div><div class="muted">${p.contract ? 'الربح المتوقع' : 'العائد'}</div><b>${p.contract ? `<span class="num">${p.contract.profit_pct}%</span>` : esc(p.expected_return)}</b></div>
+      </div>
+      ${p.contract ? `<div><div class="row small muted" style="margin-bottom:6px"><span>عقد · ${p.contract.stages} مراحل توزيع · كل ${p.contract.stage_days} يوماً</span>${p.contract.progress ? `<span class="num">${p.contract.progress.filter((x) => ['paid', 'partial'].includes(x.status)).length}/${p.contract.stages}</span>` : ''}</div>
+        ${pillsBar(p.contract.progress || Array.from({ length: p.contract.stages }, (_, i) => ({ stage: i + 1, status: 'upcoming' })), { legend: false })}</div>` : ''}
+      </a>`;
+  };
+  const myRow = (i) => {
+    if (!i.schedule) return `<div class="li"><div class="grow"><div class="t">${esc(i.name)}</div><div class="small faint">${dateAr(i.created_at)} · ${i.status === 'settled' ? 'تمت التسوية' : 'نشط'}</div></div>
+      <div style="text-align:left"><div class="num" style="font-weight:600">${fmt(i.amount)}</div>${i.result_amount != null ? `<div class="small num ${i.result_amount >= i.amount ? 'pos' : 'neg'}">${signed(i.result_amount - i.amount)}</div>` : ''}</div></div>`;
+    const sch = i.schedule.length ? i.schedule : i.planned.map((x) => ({ stage: x.stage, status: 'upcoming', planned_profit: x.profit, planned_capital: x.capital }));
+    const nextIdx = sch.findIndex((x) => ['upcoming', 'deferred'].includes(x.status));
+    const items = sch.map((x, k) => ({ ...x, current: k === nextIdx && i.project_status === 'active' }));
+    const gotCap = sch.reduce((a, x) => a + (x.paid_capital || 0), 0), gotPro = sch.reduce((a, x) => a + (x.paid_profit || 0), 0);
+    const nx = sch[nextIdx];
+    return `<div class="card stack">
+      <div class="row"><b>${esc(i.name)}</b><span class="num" style="font-weight:700">${fmt(i.amount)}</span></div>
+      ${pillsBar(items)}
+      <div class="grid2 small">
+        <div><div class="muted">رأس المال المسترد</div><b class="num">${fmt(gotCap)}</b> <span class="faint">من ${fmt(i.amount)}</span></div>
+        <div><div class="muted">الأرباح المستلمة</div><b class="num pos">${fmt(gotPro)}</b></div>
+      </div>
+      ${i.status === 'liquidated' ? '<div class="small faint">صُفّي مع تصفية الحساب</div>'
+        : nx ? `<div class="note note-info" style="margin:0"><span>${i.project_status === 'active' ? `المرحلة ${nx.stage}${nx.due_date ? ' · ' + dateAr(nx.due_date) : ''}${nx.status === 'deferred' ? ' · <b>مؤجلة</b>' : ''}` : 'يبدأ الجدول عند انطلاق المشروع'}: ربح متوقع <b class="num">${fmt(nx.planned_profit)}</b> + استرداد <b class="num">${fmt(nx.planned_capital)}</b> د.ع</span></div>`
+        : '<div class="note note-ok" style="margin:0">اكتمل العقد ✅</div>'}
+    </div>`;
   };
   return `<h1>فرص الاستثمار</h1>
     <div class="note note-warn" style="margin-bottom:12px">${svg('info', 18, '#E59A52')}<span>العوائد تعتمد على الأداء الفعلي للمشاريع وليست مضمونة، وقد تخسر جزءاً من رأس المال.</span></div>
     <div class="stack">${projects.length ? projects.map(card).join('') : '<div class="card empty">لا توجد مشاريع معروضة حالياً</div>'}</div>
     <h2>استثماراتي</h2>
-    ${mine.length ? `<div class="list">${mine.map((i) => `<div class="li"><div class="grow"><div class="t">${esc(i.name)}</div><div class="small faint">${dateAr(i.created_at)} · ${i.status === 'settled' ? 'تمت التسوية' : 'نشط'}</div></div>
-      <div style="text-align:left"><div class="num" style="font-weight:600">${fmt(i.amount)}</div>${i.result_amount != null ? `<div class="small num ${i.result_amount >= i.amount ? 'pos' : 'neg'}">${signed(i.result_amount - i.amount)}</div>` : ''}</div></div>`).join('')}</div>`
+    ${mine.length ? `<div class="stack">${mine.filter((i) => i.schedule).map(myRow).join('')}</div>
+      ${mine.some((i) => !i.schedule) ? `<div class="list" style="margin-top:10px">${mine.filter((i) => !i.schedule).map(myRow).join('')}</div>` : ''}`
       : '<div class="card empty">لم تستثمر في أي مشروع بعد</div>'}`;
 };
 
@@ -360,10 +440,29 @@ async function projectDetail(id) {
       <div class="kv"><span>طريقة الاحتساب</span><span style="text-align:left;max-width:60%">${esc(p.return_method)}</span></div>
       <div class="kv"><span>البداية / النهاية</span><span>${p.start_date ? dateAr(p.start_date) : '—'} / ${p.end_date ? dateAr(p.end_date) : '—'}</span></div>
     </div>
+    ${p.contract ? contractCard(p) : ''}
     <div class="stack" style="margin-top:10px">
       ${sec('وصف المشروع', p.description)}${sec('نموذج العمل ومصادر الإيرادات', p.business_model)}${sec('المخاطر', p.risks)}
     </div>
     ${p.status === 'open' && left > 0 ? `<button class="btn btn-primary" style="margin-top:16px" onclick="openInvestSheet()">استثمر</button>` : ''}`;
+}
+
+function contractCard(p) {
+  const c = p.contract, ex = c.schedule_example[0];
+  const prog = c.progress || Array.from({ length: c.stages }, (_, i) => ({ stage: i + 1, status: 'upcoming' }));
+  const lastNote = [...prog].reverse().find((x) => x.note);
+  return `<div class="card stack" style="margin-top:10px;border-color:var(--green-line)">
+    <div class="row"><b>عقد بمراحل توزيع</b><span class="badge b-ok">${c.stages} مراحل</span></div>
+    ${pillsBar(prog)}
+    <div class="kv"><span>الربح المتوقع لكامل المدة</span><span class="num">${c.profit_pct}% <span class="faint">(≈ ${c.annualized}% سنوياً)</span></span></div>
+    <div class="kv"><span>موعد التوزيع</span><span>كل ${c.stage_days} يوماً تقريباً</span></div>
+    <div class="kv"><span>في كل مرحلة</span><span style="text-align:left">ربح متوقع ${pct2(c.profit_pct / c.stages)}% + استرداد ${pct2(100 / c.stages)}% من رأس المال</span></div>
+    <div class="card" style="background:var(--raised)"><div class="small muted" style="margin-bottom:6px">مثال على ${fmt(p.min_amount)} د.ع، لكل مرحلة:</div>
+      <div class="kv"><span>ربح متوقع</span><span class="num pos">${fmt(ex.profit)}</span></div>
+      <div class="kv"><span>استرداد من رأس المال</span><span class="num">${fmt(ex.capital)}</span></div></div>
+    ${lastNote ? `<div class="small muted" style="line-height:1.8">آخر تحديث (المرحلة ${lastNote.stage}): ${esc(lastNote.note)}</div>` : ''}
+    <div class="note note-warn" style="margin:0">${svg('info', 18, '#E59A52')}<span>الربح متوقع وغير مضمون. كل مرحلة تُصرف بحسب الربح المحقق فعلاً من المشروع، وقد تكون أقل أو تتأجل. جزء رأس المال يُعاد في كل مرحلة صُرفت.</span></div>
+  </div>`;
 }
 
 function openInvestSheet() {
@@ -379,9 +478,11 @@ function openInvestSheet() {
       <div class="kv"><span>المدة</span><span>${p.duration_days} يوماً</span></div>
       <div class="kv"><span>احتساب الأرباح</span><span style="text-align:left;max-width:60%">${esc(p.return_method)}</span></div>
       <div class="kv"><span>المخاطر</span><span>${esc(p.risk_level)}</span></div>
-      <div class="kv"><span>الاسترداد المبكر</span><span>غير متاح قبل نهاية المدة</span></div>
+      ${p.contract ? `<div class="kv"><span>التوزيع</span><span>${p.contract.stages} مراحل · كل ${p.contract.stage_days} يوماً</span></div>
+      <div id="invPlan" class="small muted" style="line-height:1.8;margin-top:6px">أدخل المبلغ لترى جدولك المتوقع.</div>`
+      : '<div class="kv"><span>الاسترداد المبكر</span><span>غير متاح قبل نهاية المدة</span></div>'}
     </div>
-    <div class="note note-warn">العائد غير مضمون. قد يكون المبلغ المسترد أقل من المبلغ المستثمر إذا حقق المشروع خسارة.</div>
+    <div class="note note-warn">${p.contract ? 'الربح متوقع وغير مضمون، ويُصرف في كل مرحلة بحسب المحقق فعلاً. قد يكون أقل أو يتأجل، وقد تخسر جزءاً من رأس المال.' : 'العائد غير مضمون. قد يكون المبلغ المسترد أقل من المبلغ المستثمر إذا حقق المشروع خسارة.'}</div>
     <label class="check"><input type="checkbox" id="invOk"> قرأت شروط المشروع وأفهم مخاطره</label>
     <div class="grid2"><button class="btn btn-primary" id="invGo">تأكيد الاستثمار</button><button class="btn btn-ghost" id="invNo">إلغاء</button></div>
   </div>`;
@@ -391,6 +492,13 @@ function openInvestSheet() {
     const v = Number(amt.value.replace(/\D/g, ''));
     amt.value = v ? fmt(v) : '';
     bg.querySelector('#invTxt').innerHTML = v ? `أنت على وشك تخصيص مبلغ <b class="num">${fmt(v)}</b> د.ع لهذا المشروع.` : 'أدخل المبلغ الذي تريد تخصيصه لهذا المشروع.';
+    const plan = bg.querySelector('#invPlan');
+    if (plan && p.contract) {
+      const s = v >= p.min_amount ? contractSchedule(v, p.contract.stages, p.contract.profit_pct) : null;
+      plan.innerHTML = s ? `في كل مرحلة تقريباً: ربح متوقع <b class="num pos">${fmt(s[0].profit)}</b> + استرداد <b class="num">${fmt(s[0].capital)}</b> د.ع.<br>
+        مجموع الربح المتوقع: <b class="num pos">${fmt(s.reduce((a, x) => a + x.profit, 0))}</b> د.ع، ويُعاد رأس مالك كاملاً على ${p.contract.stages} مراحل إذا سار المشروع كما هو متوقع.`
+        : 'أدخل المبلغ لترى جدولك المتوقع.';
+    }
   });
   bg.querySelector('#invNo').onclick = () => bg.remove();
   bg.addEventListener('click', (e) => { if (e.target === bg) bg.remove(); });
@@ -409,6 +517,7 @@ function openInvestSheet() {
 routes['/tasks'] = async (id) => {
   renderTabs('tasks');
   const [tasks] = await Promise.all([api('/tasks'), loadMe()]);
+  TASK_LINKS = Object.fromEntries(tasks.filter((t) => t.link).map((t) => [t.id, t.link]));
   if (id) return taskDetail(tasks.find((t) => String(t.id) === id));
   const avail = tasks.filter((t) => !t.my_status && t.status === 'open');
   const u = ME.user;
@@ -430,9 +539,6 @@ routes['/tasks'] = async (id) => {
       ${svg('tasks', 30, '#7CC4F5')}
     </div>
     ${vipCard}
-    <a href="#/activity" class="card row" style="margin-top:10px;text-decoration:none;color:var(--text);gap:14px">
-    ${banknote(250, { small: true })}<span class="grow"><b>مكافآت النشاط</b><br><span class="small muted">مكافأة يومية مجانية حسب نشاطك في المهام</span></span>${svg('back', 16)}
-  </a>
     <h2>المهام المتاحة</h2>
     <div class="stack">${avail.length ? avail.map(item).join('') : '<div class="card empty">لا توجد مهام متاحة الآن، تابع الإشعارات</div>'}</div>
     ${mine.length ? `<h2>مهامي</h2><div class="stack">${mine.map(item).join('')}</div>` : ''}`;
@@ -467,8 +573,11 @@ function taskDetail(t) {
       ${t.requirements ? `<div><div style="font-weight:600;font-size:14px">المتطلبات</div><p class="small muted" style="line-height:1.8;margin-top:4px">${esc(t.requirements)}</p></div>` : ''}
       ${t.proof_required ? `<div><div style="font-weight:600;font-size:14px">الإثبات المطلوب</div><p class="small muted" style="margin-top:4px">${esc(t.proof_required)}</p></div>` : ''}
     </div>
+    ${t.link && st !== 'accepted' ? `<button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="openTaskLink(${t.id})">${svg('share', 18)} ${esc(t.link_label || 'فتح رابط المهمة')}</button>` : ''}
     <div style="margin-top:14px">${action}</div>`;
 }
+let TASK_LINKS = {};
+function openTaskLink(id) { const u = TASK_LINKS[id]; if (u) openLinkSmart(u); }
 
 async function startTask(id) {
   try { await api(`/tasks/${id}/start`, { method: 'POST' }); haptic(); render(); }
@@ -801,10 +910,9 @@ ADMIN.home = async () => {
       ${tile('#/admin/tasks', 'المهام', 0, 'tasks')}
       ${tile('#/admin/review', 'مراجعة تسليمات المهام', st.reviewTasks, 'shield')}
       ${tile('#/admin/external', 'سحوبات المنصة السابقة', 0, 'list')}
-      ${tile('#/admin/activity', 'مكافآت النشاط', 0, 'wallet')}
       ${tile('#/admin/audit', 'سجل التدقيق', 0, 'info')}
     </div>
-    <p class="small faint" style="text-align:center;margin-top:16px">إصدار لوحة الإدارة 3.2</p>`;
+    <p class="small faint" style="text-align:center;margin-top:16px">إصدار لوحة الإدارة 3.4</p>`;
 };
 
 // تحديث محفظة أي مشترك من الصفحة الرئيسية للوحة
@@ -932,11 +1040,13 @@ ADMIN.projects = async () => {
     <div class="stack">${rows.length ? rows.map((p) => `<div class="card stack">
       <div class="row"><b>${esc(p.name)}</b>${badge(PSTATUS, p.status)}</div>
       <div class="small muted">المموّل ${fmt(p.raised)} من ${fmt(p.capital_required)} · ${p.investors} مستثمر · ${p.duration_days} يوماً</div>
+      ${p.plan_stages ? `<div class="small"><span class="badge b-ok">عقد</span> ${p.plan_stages} مراحل · ربح متوقع ${p.plan_profit_pct}%</div>` : ''}
       <div class="chips" style="flex-wrap:wrap">
         <button class="chip" onclick="projectForm(${p.id})">تعديل</button>
         ${p.status === 'study' ? `<button class="chip on" onclick="projectStatus(${p.id},'open')">نشر للاستثمار</button>` : ''}
         ${p.status === 'open' ? `<button class="chip on" onclick="projectStatus(${p.id},'active')">إغلاق التمويل وبدء المشروع</button>` : ''}
-        ${p.status === 'active' ? `<button class="chip on" onclick="projectSettle(${p.id})">تسوية النتيجة</button>` : ''}
+        ${p.status === 'active' && !p.plan_stages ? `<button class="chip on" onclick="projectSettle(${p.id})">تسوية النتيجة</button>` : ''}
+        ${p.plan_stages && ['active', 'completed'].includes(p.status) ? `<a class="chip on" style="text-decoration:none" href="#/admin/contract/${p.id}">مراحل التوزيع</a>` : ''}
         ${['study', 'open'].includes(p.status) ? `<button class="chip" onclick="projectStatus(${p.id},'closed')">إخفاء</button>` : ''}
         ${p.status === 'closed' ? `<button class="chip" onclick="projectStatus(${p.id},'study')">إعادة كمسودة</button>` : ''}
       </div></div>`).join('') : '<div class="card empty">لا توجد عروض بعد</div>'}</div>`;
@@ -951,8 +1061,16 @@ function projectForm(id) {
     <div class="grid2">${f('capital_required', 'رأس المال المطلوب', true)}${f('min_amount', 'الحد الأدنى للاستثمار', false, String(ME.config.minInvest || 125000))}</div>
     <div class="grid2">${f('duration_days', 'المدة بالأيام', true)}
       <label class="f">المخاطر<select name="risk_level">${RISKS.map((r) => `<option ${p.risk_level === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label></div>
-    ${f('expected_return', 'العائد المتوقع', false, 'حسب الأداء الفعلي')}
-    ${f('return_method', 'طريقة احتساب العائد', true, 'حصة من صافي الربح بعد التكاليف')}
+    <label class="check"><input type="checkbox" name="contract" id="pfC" ${p.plan_stages || !id ? 'checked' : ''}> عقد بمراحل توزيع (ربح + جزء من رأس المال في كل مرحلة)</label>
+    <div id="pfPlan" class="stack">
+      <div class="grid2"><label class="f">عدد المراحل<input name="plan_stages" inputmode="numeric" value="${esc(p.plan_stages ?? 6)}"></label>
+      <label class="f">الربح المتوقع لكامل المدة %<input name="plan_profit_pct" inputmode="decimal" value="${esc(p.plan_profit_pct ?? '')}" placeholder="12"></label></div>
+      <div id="pfPrev" class="note note-info" style="margin:0">أدخل المدة وعدد المراحل والنسبة لترى الجدول.</div>
+    </div>
+    <div id="pfLegacy" class="stack">
+      ${f('expected_return', 'العائد المتوقع', false, 'حسب الأداء الفعلي')}
+      ${f('return_method', 'طريقة احتساب العائد', false, 'حصة من صافي الربح بعد التكاليف')}
+    </div>
     ${ta('description', 'وصف المشروع')}${ta('business_model', 'نموذج العمل ومصادر الإيرادات')}${ta('risks', 'المخاطر التفصيلية')}
     ${id ? '' : `<label class="check"><input type="checkbox" name="publish" checked> نشره للاستثمار مباشرة</label>
     <label class="check"><input type="checkbox" name="notify"> إرسال إشعار لكل الأعضاء</label>`}`,
@@ -960,8 +1078,75 @@ function projectForm(id) {
     const body = Object.fromEntries(fd);
     ['capital_required', 'min_amount', 'duration_days'].forEach((k) => { body[k] = num(body[k]); });
     body.publish = fd.get('publish') === 'on'; body.notify = fd.get('notify') === 'on';
+    body.contract = fd.get('contract') === 'on';
+    if (body.contract) { body.plan_stages = num(body.plan_stages); body.plan_profit_pct = Number(String(body.plan_profit_pct || '').replace(',', '.')); }
     const r = await api(id ? `/admin/projects/${id}` : '/admin/projects', { method: id ? 'PUT' : 'POST', json: body });
     if (r.sent) toast(`أُرسل الإشعار إلى ${r.sent} عضو`);
+  });
+  // معاينة حيّة لخطة العقد داخل النموذج
+  const form = [...document.querySelectorAll('.sheet')].pop();
+  const q = (n) => form.querySelector(`[name="${n}"]`);
+  const upd = () => {
+    const on = q('contract').checked;
+    form.querySelector('#pfPlan').style.display = on ? '' : 'none';
+    form.querySelector('#pfLegacy').style.display = on ? 'none' : '';
+    if (!on) return;
+    const d = num(q('duration_days').value), n = num(q('plan_stages').value), pc = Number(String(q('plan_profit_pct').value).replace(',', '.'));
+    const box = form.querySelector('#pfPrev');
+    if (!(d > 0 && n > 0 && pc > 0)) { box.className = 'note note-info'; box.textContent = 'أدخل المدة وعدد المراحل والنسبة لترى الجدول.'; return; }
+    const yr = Math.round(pc * 365 / d * 10) / 10, sd = Math.floor(d / n), cap = ME.config.maxAnnual || 36;
+    const bad = yr > cap || sd < 7;
+    const ex = contractSchedule(1000000, n, pc)[0];
+    box.className = 'note ' + (bad ? 'note-warn' : 'note-ok');
+    box.innerHTML = `<span>${n} مراحل، كل ${sd} يوماً. في كل مرحلة: ربح متوقع ${pct2(pc / n)}% + استرداد ${pct2(100 / n)}% من رأس المال.<br>
+      لكل مليون دينار: ${fmt(ex.profit)} ربح + ${fmt(ex.capital)} رأس مال في كل مرحلة.<br>
+      العائد السنوي المكافئ ≈ <b>${yr}%</b> ${bad ? (sd < 7 ? '· المرحلة أقصر من 7 أيام' : `· أعلى من السقف ${cap}%`) : `(السقف ${cap}%)`}</span>`;
+  };
+  ['contract', 'duration_days', 'plan_stages', 'plan_profit_pct'].forEach((n) => q(n)?.addEventListener('input', upd));
+  q('contract').addEventListener('change', upd); upd();
+}
+
+// ---------- مراحل توزيع العقد ----------
+ADMIN.contract = async (id) => {
+  const [s, rows] = await Promise.all([api(`/admin/projects/${id}/stages`), api('/admin/projects')]);
+  const p = rows.find((x) => String(x.id) === String(id));
+  window.__contract = { id, p, s };
+  return `${adminBack('/admin/projects')}<h1>${esc(p.name)}</h1>
+    <div class="card stack">
+      ${pillsBar(s.stages)}
+      <div class="kv"><span>المستثمرون</span><span class="num">${p.investors}</span></div>
+      <div class="kv"><span>المموّل</span><span class="num">${fmt(p.raised)}</span></div>
+      <div class="kv"><span>الخطة</span><span>${p.plan_stages} مراحل · ${p.plan_profit_pct}% متوقع · كل ${s.stage_days} يوماً</span></div>
+    </div>
+    <div class="note note-info" style="margin-top:10px"><span>نفّذ كل مرحلة بنسبة <b>المحقق فعلاً</b> من الربح المتوقع (100% = كامل، 50% = نصف، 0% = استرداد رأس المال فقط)، واكتب مصدر الأرباح. يصل لكل مستثمر إشعار بالمبلغ.</span></div>
+    <div class="stack" style="margin-top:10px">${s.stages.map((x) => `<div class="card stack" style="${x.current ? 'border-color:var(--green-2)' : ''}">
+      <div class="row"><b>المرحلة ${x.stage}</b><span class="badge ${{ paid: 'b-ok', partial: 'b-wait', deferred: 'b-bad', upcoming: 'b-wait' }[x.status]}">${STAGE_LBL[x.status]}</span></div>
+      <div class="small muted">${x.due_date ? 'الموعد ' + dateAr(x.due_date) + ' · ' : ''}متوقع: ربح ${fmt(x.planned_profit)} + رأس مال ${fmt(x.planned_capital)}</div>
+      ${['paid', 'partial'].includes(x.status) ? `<div class="small">صُرف: ربح <b class="num pos">${fmt(x.paid_profit)}</b> (${Math.round((x.ratio ?? 1) * 100)}%) + رأس مال <b class="num">${fmt(x.paid_capital)}</b></div>` : ''}
+      ${x.note ? `<div class="small faint" style="line-height:1.7">${esc(x.note)}</div>` : ''}
+      ${x.current && p.status === 'active' ? `<div class="grid2"><button class="btn btn-primary btn-sm" onclick="stagePay(${x.stage})">توزيع المرحلة</button><button class="btn btn-ghost btn-sm" onclick="stageDefer(${x.stage})">تأجيل</button></div>` : ''}
+    </div>`).join('')}</div>`;
+};
+function stagePay(stage) {
+  const { id, s } = window.__contract; const x = s.stages.find((y) => y.stage === stage);
+  formSheet(`توزيع المرحلة ${stage}`, `
+    <p class="small muted" style="line-height:1.8">المتوقع لهذه المرحلة: ربح ${fmt(x.planned_profit)} + رأس مال ${fmt(x.planned_capital)} د.ع لكل المستثمرين.</p>
+    <label class="f">المحقق من الربح المتوقع %<input name="percent" inputmode="decimal" value="100" class="num" style="text-align:right"></label>
+    <label class="f">مصدر الأرباح وتفاصيلها (يظهر للمستثمرين)<textarea name="note" required placeholder="مثال: بيع الدفعة الثانية من الشحنة، فاتورة رقم 1045"></textarea></label>`,
+  'تنفيذ التوزيع', async (fd) => {
+    const percent = Number(String(fd.get('percent')).replace(',', '.'));
+    if (!(await confirmBox(`توزيع المرحلة ${stage} بنسبة ${percent}% من الربح المتوقع؟ لا يمكن التراجع.`))) throw new Error('أُلغي التوزيع');
+    const r = await api(`/admin/projects/${id}/stages/${stage}/pay`, { json: { percent, note: fd.get('note') } });
+    toast(`تم التوزيع لـ ${r.investors} مستثمر${r.last ? ' · اكتمل العقد' : ''}`);
+  });
+}
+function stageDefer(stage) {
+  const { id } = window.__contract;
+  formSheet(`تأجيل المرحلة ${stage}`, `
+    <label class="f">سبب التأجيل والموعد المتوقع (يصل للمستثمرين)<textarea name="note" required placeholder="مثال: تأخر تحصيل مبالغ من الزبائن، متوقع خلال أسبوعين"></textarea></label>`,
+  'تأجيل وإبلاغ المستثمرين', async (fd) => {
+    const r = await api(`/admin/projects/${id}/stages/${stage}/defer`, { json: { note: fd.get('note') } });
+    toast(`أُبلغ ${r.investors} مستثمر بالتأجيل`);
   });
 }
 async function projectStatus(id, status) {
@@ -989,7 +1174,9 @@ ADMIN.tasks = async () => {
     <div class="stack">${rows.length ? rows.map((t) => `<div class="card stack">
       <div class="row"><b>${esc(t.title)} ${t.audience === 'vip' ? '<span class="badge b-vip">VIP</span>' : ''}</b><span class="badge ${t.status === 'open' ? 'b-ok' : 'b-wait'}">${t.status === 'open' ? 'منشورة' : 'مغلقة'}</span></div>
       <div class="small muted">المكافأة ${fmt(t.reward)} · المقاعد ${t.taken}/${t.seats} · للمراجعة ${t.in_review}</div>
+      ${t.link ? `<div class="small faint" dir="ltr" style="text-align:right;word-break:break-all">${esc(t.link)}</div>` : ''}
       <div class="chips"><button class="chip" onclick="taskStatus(${t.id},'${t.status === 'open' ? 'closed' : 'open'}')">${t.status === 'open' ? 'إغلاق المهمة' : 'إعادة النشر'}</button>
+      <button class="chip" onclick='taskLinkForm(${t.id}, ${JSON.stringify(t.link || '').replace(/'/g, '&#39;')}, ${JSON.stringify(t.link_label || '').replace(/'/g, '&#39;')})'>${t.link ? 'تعديل الرابط' : 'إضافة رابط'}</button>
       ${t.in_review ? `<a class="chip on" href="#/admin/review" style="text-decoration:none">مراجعة التسليمات</a>` : ''}</div></div>`).join('') : '<div class="card empty">لا توجد مهام بعد</div>'}</div>`;
 };
 function taskForm() {
@@ -1001,6 +1188,8 @@ function taskForm() {
     <label class="f">المطلوب<textarea name="description" required></textarea></label>
     <label class="f">المتطلبات<input name="requirements"></label>
     <label class="f">الإثبات المطلوب<input name="proof_required" placeholder="صورة شاشة، ملف، رابط…"></label>
+    <label class="f">رابط المهمة (اختياري)<input name="link" dir="ltr" inputmode="url" placeholder="https://instagram.com/thiqaa_iq"></label>
+    <label class="f">نص زر الرابط<input name="link_label" maxlength="40" placeholder="فتح رابط المهمة"></label>
     <label class="check"><input type="checkbox" name="notify"> إرسال إشعار لكل الأعضاء</label>`,
   'نشر المهمة', async (fd) => {
     const body = Object.fromEntries(fd);
@@ -1008,6 +1197,12 @@ function taskForm() {
     const r = await api('/admin/tasks', { json: body });
     if (r.sent) toast(`أُرسل الإشعار إلى ${r.sent} عضو`);
   });
+}
+function taskLinkForm(id, link, label) {
+  formSheet('رابط المهمة', `
+    <label class="f">الرابط (اتركه فارغاً لحذفه)<input name="link" dir="ltr" inputmode="url" value="${esc(link)}" placeholder="https://"></label>
+    <label class="f">نص الزر<input name="link_label" maxlength="40" value="${esc(label)}" placeholder="فتح رابط المهمة"></label>`,
+  'حفظ', async (fd) => { await api(`/admin/tasks/${id}/link`, { json: Object.fromEntries(fd) }); toast('تم حفظ الرابط'); render(); });
 }
 async function taskStatus(id, status) { try { await api(`/admin/tasks/${id}/status`, { json: { status } }); render(); } catch (e) { toast(e.message, true); } }
 
@@ -1080,7 +1275,7 @@ const NOTE_COL = { 250: ['#5B7FB8', '#24406E'], 500: ['#3E9A8E', '#1A564F'], 100
 
 function banknote(value, opts = {}) {
   const [c1, c2] = NOTE_COL[value] || NOTE_COL[250];
-  return `<div class="note ${opts.small ? 'note-sm' : ''} ${opts.locked ? 'locked' : ''}" style="--nc1:${c1};--nc2:${c2}" aria-label="ورقة ${fmt(value)} دينار">
+  return `<div class="bnote ${opts.small ? 'note-sm' : ''} ${opts.locked ? 'locked' : ''}" style="--nc1:${c1};--nc2:${c2}" aria-label="ورقة ${fmt(value)} دينار">
     <div class="note-in">
       <div class="note-top"><span>مكافأة نشاط</span><span>دينار عراقي</span></div>
       <div class="note-mid">
@@ -1095,56 +1290,10 @@ function banknote(value, opts = {}) {
   </div>`;
 }
 
-routes['/activity'] = async () => {
-  renderTabs('tasks');
-  const a = await api('/activity');
-  window.__act = a;
-  if (!a.enabled) return `${backBtn()}<h1>مكافآت النشاط</h1><div class="card empty">مكافآت النشاط متوقفة حالياً</div>`;
-  const lv = a.level, nx = a.next;
-  const showNote = lv ? lv.note : a.tiers[0].note;
-  const canClaim = lv && a.today.taskDone && !a.today.claimed && a.budgetAvailable;
-  let btn;
-  if (!lv) btn = `<a class="btn btn-task" href="#/tasks">أنجز مهام لتصل إلى المستوى الأول</a>`;
-  else if (a.today.claimed) btn = `<button class="btn btn-ghost" disabled>استلمت مكافأة اليوم، عُد غداً</button>`;
-  else if (!a.today.taskDone) btn = `<a class="btn btn-task" href="#/tasks">أنجز مهمة اليوم لتفعيل المكافأة</a>`;
-  else if (!a.budgetAvailable) btn = `<button class="btn btn-ghost" disabled>اكتملت ميزانية هذا الشهر</button>`;
-  else btn = `<button class="btn btn-primary" id="claimBtn" onclick="claimActivity()">استلام مكافأة اليوم <span class="num">+${fmt(lv.daily_reward)}</span></button>`;
-  const check = (ok, label, sub) => `<div class="li"><span class="ico" style="background:${ok ? 'var(--green-soft)' : 'rgba(255,255,255,.05)'}">${ok ? svg('tasks', 18, '#3FD08C') : svg('info', 18, '#93A1B5')}</span>
-    <div class="grow"><div class="t">${label}</div><div class="small faint">${sub}</div></div></div>`;
-  const pct = nx ? Math.min(100, a.earned / nx.min_earnings * 100) : 100;
-  return `${backBtn()}<h1>مكافآت النشاط</h1>
-    <section class="stage" id="stage">
-      <div class="stage-badge">${lv ? `المستوى ${lv.level}` : 'لم تبدأ بعد'}</div>
-      <div class="stage-glow" style="--g:${(NOTE_COL[showNote] || NOTE_COL[250])[0]}"></div>
-      ${banknote(showNote, { locked: !lv })}
-      <div class="stage-cap">${lv ? `<span class="num">${fmt(lv.daily_reward)}</span> دينار يومياً عند نشاطك` : `يُفتح المستوى الأول عند <span class="num">${fmt(a.tiers[0].min_earnings)}</span> د.ع من أرباح المهام`}</div>
-    </section>
+routes['/activity'] = async () => `${backBtn('/')}<h1>مكافآت النشاط</h1>
+  <div class="card stack"><p class="muted" style="line-height:1.9">توقفت مكافآت النشاط اليومية، وحلّت محلها <b>العقود الاستثمارية بمراحل توزيع</b>: أرباح متوقعة من مشاريع حقيقية مع استرداد جزء من رأس المال في كل مرحلة. مكافآتك السابقة باقية في سجل عملياتك.</p>
+  <a class="btn btn-primary" href="#/invest" style="text-decoration:none;text-align:center">عرض العقود الاستثمارية</a></div>`;
 
-    <div class="list" style="margin-top:12px">
-      ${check(a.today.taskDone, 'أنجز مهمة اليوم', a.today.taskDone ? 'تم، أرسلت مهمة اليوم' : 'أرسل مهمة واحدة على الأقل اليوم')}
-      ${check(a.today.claimed, 'استلم مكافأة اليوم', a.today.claimed ? `أُضيفت ${fmt(a.today.amount)} د.ع إلى رصيدك` : 'تتجدد كل يوم بتوقيت بغداد')}
-    </div>
-    <div style="margin-top:12px">${btn}</div>
-
-    ${nx ? `<div class="card stack" style="margin-top:12px">
-      <div class="row"><b>المستوى التالي</b><span class="small muted"><span class="num">${fmt(a.earned)}</span> من <span class="num">${fmt(nx.min_earnings)}</span> د.ع</span></div>
-      <div class="bar"><span style="width:${pct}%;background:var(--green)"></span></div>
-      <p class="small muted">بقي <b class="num">${fmt(nx.remaining)}</b> د.ع من أرباح المهام لتصل إلى <b class="num">${fmt(nx.daily_reward)}</b> دينار يومياً.</p></div>`
-      : `<div class="note note-ok" style="margin-top:12px">وصلت إلى أعلى مستوى.</div>`}
-
-    <h2>المستويات</h2>
-    <div class="list">${a.tiers.map((t) => `<div class="li" style="${lv && lv.level === t.level ? 'background:rgba(25,179,107,.07)' : ''}">
-      ${banknote(t.note, { small: true, locked: !t.unlocked })}
-      <div class="grow"><div class="t">المستوى ${t.level}</div><div class="small faint">عند <span class="num">${fmt(t.min_earnings)}</span> د.ع من أرباح المهام</div></div>
-      <div style="text-align:left"><div class="num ${t.unlocked ? 'pos' : ''}" style="font-weight:600">${fmt(t.daily_reward)}</div><div class="small faint">يومياً</div></div></div>`).join('')}</div>
-
-    <div class="grid2" style="margin-top:12px">
-      <div class="card stat"><div class="l">مكافآت هذا الشهر</div><div class="v num pos">${fmt(a.monthEarned)}</div></div>
-      <div class="card stat"><div class="l">أرباحك من المهام</div><div class="v num tsk">${fmt(a.earned)}</div></div>
-    </div>
-    ${a.history.length ? `<h2>آخر الاستلامات</h2><div class="list">${a.history.map((h) => `<div class="li"><div class="grow"><div class="t">المستوى ${h.level}</div><div class="small faint">${h.day}</div></div><span class="num pos">+${fmt(h.amount)}</span></div>`).join('')}</div>` : ''}
-    <p class="small faint" style="margin-top:16px;line-height:1.8">لعبة تحفيزية مجانية لا تتطلب أي دفع. المستوى يُحسب من أرباحك من المهام فقط، ولا تحتسب فيه الإيداعات أو أرباح الاستثمار، والمكافآت من إيرادات المنصة ضمن ميزانية شهرية، ويمكن أن تتغير أو تتوقف.</p>`;
-};
 
 async function claimActivity() {
   const b = document.getElementById('claimBtn'); if (b) b.disabled = true;

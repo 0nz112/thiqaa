@@ -5,6 +5,7 @@ const { db, audit, getBalance, ACCOUNT_TYPES, SETTINGS } = require('./db');
 const fin = require('./finance');
 const imp = require('./importPayouts');
 const activity = require('./activity');
+const contracts = require('./contracts');
 const { decrypt } = require('./security');
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
@@ -147,11 +148,19 @@ function adminRouter(bot, wrap, bad) {
     capital_required: int(b.capital_required), min_amount: int(b.min_amount) || SETTINGS.minInvest(),
     duration_days: int(b.duration_days), return_method: String(b.return_method || '').trim(),
     expected_return: String(b.expected_return || 'حسب الأداء الفعلي').trim(),
+    plan_stages: b.contract ? int(b.plan_stages) : null,
+    plan_profit_pct: b.contract ? Number(String(b.plan_profit_pct ?? '').replace(',', '.')) : null,
   });
   const checkProject = (p) => {
     if (!p.name) bad('اسم المشروع مطلوب');
     if (!p.capital_required || p.capital_required <= 0) bad('رأس المال المطلوب غير صالح');
     if (!p.duration_days || p.duration_days <= 0) bad('المدة غير صالحة');
+    contracts.validatePlan(p);
+    if (p.plan_stages) {
+      // نصوص العقد تُكتب تلقائياً من الخطة حتى تطابق ما سيُعرض في الجدول
+      p.expected_return = `متوقع ${p.plan_profit_pct}% على ${p.plan_stages} مراحل`;
+      if (!p.return_method) p.return_method = `توزيع على ${p.plan_stages} مراحل: في كل مرحلة جزء من الربح المحقق + جزء من رأس المال`;
+    }
     if (!p.return_method) bad('طريقة احتساب العائد مطلوبة');
     if (/مضمون|بدون مخاطر|100\s*%/.test(p.expected_return + p.return_method)) bad('لا يمكن وصف العائد بأنه مضمون');
   };
@@ -162,8 +171,8 @@ function adminRouter(bot, wrap, bad) {
   r.post('/projects', wrap(async (req) => {
     const p = projectFields(req.body); checkProject(p);
     const status = req.body.publish ? 'open' : 'study';
-    const res = db.prepare(`INSERT INTO projects (name,type,sector,description,business_model,risks,risk_level,capital_required,min_amount,duration_days,return_method,expected_return,status)
-      VALUES (@name,@type,@sector,@description,@business_model,@risks,@risk_level,@capital_required,@min_amount,@duration_days,@return_method,@expected_return,'${status}')`).run(p);
+    const res = db.prepare(`INSERT INTO projects (name,type,sector,description,business_model,risks,risk_level,capital_required,min_amount,duration_days,return_method,expected_return,plan_stages,plan_profit_pct,status)
+      VALUES (@name,@type,@sector,@description,@business_model,@risks,@risk_level,@capital_required,@min_amount,@duration_days,@return_method,@expected_return,@plan_stages,@plan_profit_pct,'${status}')`).run(p);
     audit({ actor: req.user.id, action: 'project_created', after: { id: res.lastInsertRowid, name: p.name, status } });
     let sent = 0;
     if (req.body.publish && req.body.notify) {
@@ -176,8 +185,18 @@ function adminRouter(bot, wrap, bad) {
     const p = projectFields(req.body); checkProject(p);
     const before = db.prepare('SELECT * FROM projects WHERE id=?').get(req.params.id);
     if (!before) bad('المشروع غير موجود');
+    // بعد بدء العقد لا تتغير شروطه المالية على من استثمر
+    if (['active', 'completed'].includes(before.status) &&
+      (before.plan_stages !== p.plan_stages || before.plan_profit_pct !== p.plan_profit_pct || before.duration_days !== p.duration_days)) {
+      bad('لا يمكن تغيير المدة أو المراحل أو النسبة بعد بدء المشروع');
+    }
+    if (before.status === 'open' && (before.plan_stages !== p.plan_stages || before.plan_profit_pct !== p.plan_profit_pct) &&
+      db.prepare("SELECT 1 FROM investments WHERE project_id=? AND status='active'").get(before.id)) {
+      bad('يوجد مستثمرون في هذا العرض، لا يمكن تغيير شروط العقد. أنشئ عرضاً جديداً');
+    }
     db.prepare(`UPDATE projects SET name=@name,type=@type,sector=@sector,description=@description,business_model=@business_model,risks=@risks,
-      risk_level=@risk_level,capital_required=@capital_required,min_amount=@min_amount,duration_days=@duration_days,return_method=@return_method,expected_return=@expected_return
+      risk_level=@risk_level,capital_required=@capital_required,min_amount=@min_amount,duration_days=@duration_days,return_method=@return_method,expected_return=@expected_return,
+      plan_stages=@plan_stages,plan_profit_pct=@plan_profit_pct
       WHERE id=${Number(req.params.id)}`).run(p);
     audit({ actor: req.user.id, action: 'project_updated', before, after: p });
     return { ok: true };
@@ -191,7 +210,40 @@ function adminRouter(bot, wrap, bad) {
     const dates = status === 'active' ? ", start_date=date('now'), end_date=date('now', '+' || duration_days || ' days')" : '';
     db.prepare(`UPDATE projects SET status=?${dates} WHERE id=?`).run(status, Number(req.params.id));
     audit({ actor: req.user.id, action: 'project_status', before, after: { status } });
-    return { ok: true };
+    let scheduled = 0;
+    if (status === 'active') {
+      scheduled = contracts.generate(Number(req.params.id));
+      if (scheduled) {
+        const p = db.prepare('SELECT * FROM projects WHERE id=?').get(req.params.id);
+        const users = db.prepare("SELECT DISTINCT user_id FROM installments WHERE project_id=?").all(p.id);
+        for (const u of users) bot.notifyUser(u.user_id, `بدأ عقد «${p.name}» ✅\nتصلك الأرباح المحققة مع جزء من رأس مالك على ${p.plan_stages} مراحل، كل ${contracts.stageDays(p)} يوماً تقريباً. تابع جدولك من صفحة الاستثمار.`, '/invest');
+      }
+    }
+    return { ok: true, scheduled };
+  }));
+
+  // ---------- مراحل العقود ----------
+  r.get('/projects/:id/stages', wrap((req) => {
+    const s = contracts.stagesOf(Number(req.params.id));
+    if (!s) bad('هذا المشروع ليس عقداً بمراحل');
+    return s;
+  }));
+
+  r.post('/projects/:id/stages/:stage/pay', wrap((req) => {
+    const pct = Number(String(req.body.percent ?? '').replace(',', '.'));
+    const res = contracts.distribute(Number(req.params.id), Number(req.params.stage), pct / 100, req.body.note, req.user.id);
+    const p = res.project;
+    for (const x of res.results) {
+      const pr = x.profit < x.planned ? `ربح محقق ${fmt(x.profit)} د.ع (المتوقع ${fmt(x.planned)})` : `ربح ${fmt(x.profit)} د.ع`;
+      bot.notifyUser(x.userId, `تم توزيع المرحلة ${res.stage} من ${p.plan_stages} لعقد «${p.name}»\n${pr}\nاسترداد من رأس المال: ${fmt(x.capital)} د.ع\nأُضيف ${fmt(x.profit + x.capital)} د.ع إلى رصيدك.${res.last ? '\n\nاكتمل العقد ✅' : ''}`, '/invest');
+    }
+    return { ok: true, investors: res.results.length, last: res.last };
+  }));
+
+  r.post('/projects/:id/stages/:stage/defer', wrap((req) => {
+    const res = contracts.defer(Number(req.params.id), Number(req.params.stage), req.body.note, req.user.id);
+    for (const u of res.users) bot.notifyUser(u, `تأجيل المرحلة ${res.stage} لعقد «${res.project.name}»\nالسبب: ${res.note}\nرصيدك المستثمر لم يتغير، وسيصلك إشعار عند التوزيع.`, '/invest');
+    return { ok: true, investors: res.users.length };
   }));
 
   r.post('/projects/:id/settle', wrap((req) => {
@@ -216,15 +268,36 @@ function adminRouter(bot, wrap, bad) {
     const t = { title: String(b.title || '').trim(), client: b.client || null, description: String(b.description || '').trim(),
       requirements: b.requirements || null, proof_required: b.proof_required || null,
       reward: int(b.reward), seats: int(b.seats) || 10, duration_hours: int(b.duration_hours) || 24,
-      audience: b.audience === 'vip' ? 'vip' : 'all' };
+      audience: b.audience === 'vip' ? 'vip' : 'all',
+      link: String(b.link || '').trim() || null,
+      link_label: String(b.link_label || '').trim().slice(0, 40) || null };
     if (!t.title || !t.description) bad('العنوان والوصف مطلوبان');
     if (!t.reward || t.reward <= 0) bad('المكافأة غير صالحة');
-    const res = db.prepare(`INSERT INTO tasks (title,client,description,requirements,proof_required,reward,seats,duration_hours,audience)
-      VALUES (@title,@client,@description,@requirements,@proof_required,@reward,@seats,@duration_hours,@audience)`).run(t);
-    audit({ actor: req.user.id, action: 'task_created', after: { id: res.lastInsertRowid, title: t.title, reward: t.reward } });
+    if (t.link) {
+      if (t.link.length > 500) bad('الرابط طويل جداً');
+      try { const u = new URL(t.link); if (u.protocol !== 'https:') throw 0; } catch (e) { bad('الرابط يجب أن يبدأ بـ https://'); }
+    }
+    if (!t.link) t.link_label = null;
+    const res = db.prepare(`INSERT INTO tasks (title,client,description,requirements,proof_required,reward,seats,duration_hours,audience,link,link_label)
+      VALUES (@title,@client,@description,@requirements,@proof_required,@reward,@seats,@duration_hours,@audience,@link,@link_label)`).run(t);
+    audit({ actor: req.user.id, action: 'task_created', after: { id: res.lastInsertRowid, title: t.title, reward: t.reward, link: t.link } });
     let sent = 0;
-    if (b.notify) sent = await bot.broadcast(`🆕 مهمة ${t.audience === 'vip' ? 'VIP ' : ''}جديدة: ${t.title}\nالمكافأة: ${fmt(t.reward)} د.ع · المقاعد: ${t.seats}`, `/tasks/${res.lastInsertRowid}`, t.audience === 'vip');
+    if (b.notify) sent = await bot.broadcast(`🆕 مهمة ${t.audience === 'vip' ? 'VIP ' : ''}جديدة: ${t.title}\nالمكافأة: ${fmt(t.reward)} د.ع · المقاعد: ${t.seats}`, `/tasks/${res.lastInsertRowid}`, t.audience === 'vip',
+      t.link ? { text: t.link_label || 'فتح رابط المهمة', url: t.link } : null);
     return { ok: true, id: res.lastInsertRowid, sent };
+  }));
+
+  // تعديل رابط مهمة منشورة (أو حذفه بإرسال قيمة فارغة)
+  r.post('/tasks/:id/link', wrap((req) => {
+    const id = Number(req.params.id);
+    const t = db.prepare('SELECT id, link FROM tasks WHERE id=?').get(id);
+    if (!t) bad('المهمة غير موجودة');
+    const link = String(req.body.link || '').trim() || null;
+    const label = link ? (String(req.body.link_label || '').trim().slice(0, 40) || null) : null;
+    if (link) { try { const u = new URL(link); if (u.protocol !== 'https:') throw 0; } catch (e) { bad('الرابط يجب أن يبدأ بـ https://'); } }
+    db.prepare('UPDATE tasks SET link=?, link_label=? WHERE id=?').run(link, label, id);
+    audit({ actor: req.user.id, action: 'task_link', before: { link: t.link }, after: { id, link } });
+    return { ok: true };
   }));
 
   r.post('/tasks/:id/status', wrap((req) => {
@@ -271,7 +344,7 @@ function adminRouter(bot, wrap, bad) {
 
   // ---------- مكافآت النشاط ----------
   r.get('/activity', wrap(() => activity.adminView()));
-  r.put('/activity', wrap((req) => activity.adminUpdate(req.body || {}, req.user.id)));
+  r.put('/activity', wrap(() => bad('مكافآت النشاط اليومية متوقفة منذ الإصدار 3.4، واستُبدلت بالعقود الاستثمارية')));
 
   // ---------- سجل التدقيق ----------
   r.get('/audit', wrap(() => db.prepare(`SELECT a.id, a.actor_id, a.action, a.target_user_id, a.created_at, u.first_name actor_name

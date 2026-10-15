@@ -8,6 +8,7 @@ const { encrypt, decrypt, validateInitData, normalizeIraqiPhone } = require('./s
 const { marketingText, referralLink, supportLink } = require('./bot');
 const { adminRouter } = require('./adminApi');
 const activity = require('./activity');
+const contracts = require('./contracts');
 
 function createServer(bot, status = {}) {
   const app = express();
@@ -15,7 +16,7 @@ function createServer(bot, status = {}) {
   app.get('/health', (req, res) => {
     let users = null;
     try { users = db.prepare('SELECT COUNT(*) c FROM users').get().c; } catch (e) {}
-    res.json({ ...status, users });
+    res.json({ ...status, users, channel: { required: bot.channelLink?.() || null, ...(bot.subState || {}) } });
   });
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '100kb' }));
@@ -39,7 +40,7 @@ function createServer(bot, status = {}) {
     next();
   };
 
-  const auth = (req, res, next) => {
+  const auth = async (req, res, next) => {
     const v = validateInitData(req.get('X-Telegram-Init-Data'), process.env.BOT_TOKEN);
     if (!v?.user) return res.status(401).json({ error: 'افتح المنصة من داخل تيليغرام' });
     const ref = v.startParam?.startsWith('ref_') ? Number(v.startParam.slice(4)) : null;
@@ -47,6 +48,10 @@ function createServer(bot, status = {}) {
     req.user = db.prepare('SELECT * FROM users WHERE id=?').get(v.user.id);
     req.ctx = { ip: req.ip, device: (req.get('user-agent') || '').slice(0, 200) };
     if (req.user.status === 'frozen' && req.method !== 'GET') return res.status(403).json({ error: 'الحساب مجمّد، تواصل مع الإدارة' });
+    // الاشتراك الإجباري في القناة (المشرفون مستثنون)
+    if (req.path !== '/sub/check' && !(await bot.checkSubscription(req.user.id))) {
+      return res.status(403).json({ error: 'اشترك في قناة ثقة للمتابعة', needSub: true, channel: bot.channelLink() });
+    }
     next();
   };
 
@@ -61,6 +66,12 @@ function createServer(bot, status = {}) {
 
   const api = express.Router();
   api.use(auth, rateLimit);
+
+  // ---------- التحقق من الاشتراك في القناة ----------
+  api.post('/sub/check', wrap(async (req) => {
+    const ok = await bot.checkSubscription(req.user.id, true);
+    return { ok, channel: bot.channelLink() };
+  }));
 
   // ---------- الحساب ----------
   api.get('/me', wrap((req) => {
@@ -87,7 +98,7 @@ function createServer(bot, status = {}) {
         bonus: SETTINGS.referralBonus(),
       },
       isAdmin: bot.isAdmin(u.id),
-      config: { license: process.env.LICENSE_TEXT || '', accountTypes: ACCOUNT_TYPES, support: supportLink(), vipTasks: SETTINGS.vipTasks(), minInvest: SETTINGS.minInvest() },
+      config: { license: process.env.LICENSE_TEXT || '', accountTypes: ACCOUNT_TYPES, support: supportLink(), vipTasks: SETTINGS.vipTasks(), minInvest: SETTINGS.minInvest(), maxAnnual: contracts.MAX_ANNUAL() },
     };
   }));
 
@@ -180,10 +191,16 @@ function createServer(bot, status = {}) {
   }));
 
   // ---------- الاستثمار ----------
-  const projectRow = (p) => ({
-    ...p,
-    raised: db.prepare("SELECT COALESCE(SUM(amount),0) s FROM investments WHERE project_id=? AND status!='liquidated'").get(p.id).s,
-  });
+  const projectRow = (p) => {
+    const row = { ...p, raised: db.prepare("SELECT COALESCE(SUM(amount),0) s FROM investments WHERE project_id=? AND status!='liquidated'").get(p.id).s };
+    if (p.plan_stages) {
+      row.contract = { stages: p.plan_stages, profit_pct: p.plan_profit_pct, stage_days: contracts.stageDays(p), annualized: contracts.annualized(p),
+        schedule_example: contracts.schedule(p.min_amount, p.plan_stages, p.plan_profit_pct) };
+      const s = ['active', 'completed'].includes(p.status) ? contracts.stagesOf(p.id) : null;
+      if (s) row.contract.progress = s.stages.map((x) => ({ stage: x.stage, status: x.status, current: x.current, due_date: x.due_date, ratio: x.ratio, note: x.note }));
+    }
+    return row;
+  };
   api.get('/projects', wrap(() =>
     db.prepare("SELECT * FROM projects WHERE status!='closed' ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'active' THEN 1 ELSE 2 END, id DESC").all().map(projectRow)));
   api.get('/projects/:id', wrap((req) => {
@@ -196,8 +213,10 @@ function createServer(bot, status = {}) {
     return { ok: true, ref: fin.invest(req.user.id, Number(req.params.id), req.body.amount, req.ctx) };
   }));
   api.get('/investments', wrap((req) =>
-    db.prepare(`SELECT i.*, p.name, p.status project_status, p.end_date FROM investments i
-      JOIN projects p ON p.id=i.project_id WHERE i.user_id=? ORDER BY i.id DESC`).all(req.user.id)));
+    db.prepare(`SELECT i.*, p.name, p.status project_status, p.end_date, p.plan_stages, p.plan_profit_pct FROM investments i
+      JOIN projects p ON p.id=i.project_id WHERE i.user_id=? ORDER BY i.id DESC`).all(req.user.id)
+      .map((i) => (i.plan_stages ? { ...i, schedule: contracts.memberSchedule(i.id),
+        planned: contracts.schedule(i.amount, i.plan_stages, i.plan_profit_pct) } : i))));
 
   // ---------- المهام ----------
   api.get('/tasks', wrap((req) =>

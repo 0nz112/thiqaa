@@ -105,6 +105,8 @@ const markPaid = db.transaction((id, paidAmount, receipt, adminId) => {
     const diff = paidAmount - base;
     setBalance(r.user_id, { pending: -r.held_amount, invested: -b.invested, realized_profit: diff }, adminId, 'liquidation_paid');
     db.prepare("UPDATE investments SET status='liquidated', result_amount=amount WHERE user_id=? AND status='active'").run(r.user_id);
+    // مراحل العقود المتبقية لهذا العضو تُلغى لأن رأس ماله المتبقي صُفّي
+    db.prepare("UPDATE installments SET status='cancelled' WHERE user_id=? AND status IN ('upcoming','deferred')").run(r.user_id);
     if (diff !== 0) addTx(r.user_id, 'profit_settlement', diff, { request: id, kind: 'liquidation' });
     addTx(r.user_id, 'liquidation', -paidAmount, { request: id, receipt });
   }
@@ -131,6 +133,7 @@ const invest = db.transaction((userId, projectId, amount, ctx) => {
 const settleProject = db.transaction((projectId, returnPercent, adminId) => {
   const p = db.prepare('SELECT * FROM projects WHERE id=?').get(projectId);
   if (!p || p.status !== 'active') fail('يجب أن يكون المشروع بحالة «نشط»');
+  if (p.plan_stages) fail('هذا عقد بمراحل توزيع، استخدم «مراحل التوزيع» بدل التسوية الواحدة');
   const rows = db.prepare("SELECT * FROM investments WHERE project_id=? AND status='active'").all(projectId);
   const out = [];
   for (const inv of rows) {
@@ -187,6 +190,7 @@ const rejectTask = db.transaction((submissionId, adminId) => {
 });
 
 module.exports = {
+  setBalance, addTx, fail,
   creditDeposit, creditProfit, requestWithdrawal, cancelWithdrawal, rejectWithdrawal, markPaid,
   invest, settleProject, acceptTask, rejectTask, nowSql,
 };

@@ -194,6 +194,41 @@ const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.nam
 if (!cols('users').includes('vip')) db.exec('ALTER TABLE users ADD COLUMN vip INTEGER NOT NULL DEFAULT 0');
 if (!cols('users').includes('referral_paid')) db.exec('ALTER TABLE users ADD COLUMN referral_paid INTEGER NOT NULL DEFAULT 0');
 if (!cols('tasks').includes('audience')) db.exec("ALTER TABLE tasks ADD COLUMN audience TEXT NOT NULL DEFAULT 'all'");
+// ---------- العقود الاستثمارية بمراحل (تحديث 3.4) ----------
+if (!cols('projects').includes('plan_stages')) db.exec('ALTER TABLE projects ADD COLUMN plan_stages INTEGER');
+if (!cols('projects').includes('plan_profit_pct')) db.exec('ALTER TABLE projects ADD COLUMN plan_profit_pct REAL');
+db.exec(`
+CREATE TABLE IF NOT EXISTS installments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  investment_id INTEGER NOT NULL REFERENCES investments(id),
+  project_id INTEGER NOT NULL REFERENCES projects(id),
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  stage INTEGER NOT NULL,
+  due_date TEXT NOT NULL,
+  planned_profit INTEGER NOT NULL,
+  planned_capital INTEGER NOT NULL,
+  paid_profit INTEGER, paid_capital INTEGER,
+  status TEXT NOT NULL DEFAULT 'upcoming',      -- upcoming | paid | partial | deferred | cancelled
+  paid_at TEXT,
+  UNIQUE(investment_id, stage)
+);
+-- كل توزيع أو تأجيل لمرحلة يُسجَّل هنا مع مصدره، ولا يُعدَّل ولا يُحذف
+CREATE TABLE IF NOT EXISTS stage_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id),
+  stage INTEGER NOT NULL,
+  action TEXT NOT NULL,                          -- paid | deferred
+  ratio REAL,                                     -- المحقق من الربح المتوقع (1 = كامل)
+  note TEXT NOT NULL,
+  actor_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TRIGGER IF NOT EXISTS stage_runs_no_update BEFORE UPDATE ON stage_runs BEGIN SELECT RAISE(ABORT, 'stage_runs is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS stage_runs_no_delete BEFORE DELETE ON stage_runs BEGIN SELECT RAISE(ABORT, 'stage_runs is append-only'); END;
+`);
+// رابط المهمة وزرّه (تحديث 3.3)
+if (!cols('tasks').includes('link')) db.exec('ALTER TABLE tasks ADD COLUMN link TEXT');
+if (!cols('tasks').includes('link_label')) db.exec('ALTER TABLE tasks ADD COLUMN link_label TEXT');
 // إضافة نوع «مكافأة إحالة» لجدول العمليات في القواعد القديمة
 const txSql = db.prepare("SELECT sql FROM sqlite_master WHERE name='transactions'").get().sql;
 if (!txSql.includes('activity_reward')) {
@@ -228,6 +263,12 @@ if (!db.prepare('PRAGMA table_info(activity_tiers)').all().some((c) => c.name ==
 }
 db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('activity_budget', '500000')").run();
 db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('activity_enabled', '1')").run();
+// تحديث 3.4: إيقاف مكافآت النشاط اليومية مرة واحدة (تُحفظ بياناتها السابقة كما هي)
+db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('activity_retired', '0')").run();
+if (db.prepare("SELECT value FROM settings WHERE key='activity_retired'").get().value !== '1') {
+  db.prepare("UPDATE settings SET value='0' WHERE key='activity_enabled'").run();
+  db.prepare("UPDATE settings SET value='1' WHERE key='activity_retired'").run();
+}
 const getSetting = (k) => (db.prepare('SELECT value FROM settings WHERE key=?').get(k) || {}).value;
 const setSetting = (k, v) => db.prepare('INSERT INTO settings (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k, String(v));
 

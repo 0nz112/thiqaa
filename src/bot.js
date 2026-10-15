@@ -8,6 +8,37 @@ const ENV_ADMINS = (process.env.ADMIN_IDS || '').split(',').map((s) => Number(s.
 const allAdmins = () => [...new Set([...ENV_ADMINS, ...db.prepare('SELECT id FROM admins').all().map((r) => r.id)])];
 const isAdmin = (id) => allAdmins().includes(Number(id));
 
+// ---------- الاشتراك الإجباري في القناة ----------
+// REQUIRED_CHANNEL: @thiqaaiq افتراضياً، أو off لإيقافه. يجب أن يكون البوت مشرفاً في القناة.
+const channelId = () => {
+  const v = (process.env.REQUIRED_CHANNEL ?? '@thiqaaiq').trim();
+  if (!v || v.toLowerCase() === 'off') return null;
+  return v.startsWith('@') || v.startsWith('-') ? v : '@' + v.replace(/^https?:\/\/t\.me\//, '');
+};
+const channelLink = () => { const c = channelId(); return c && c.startsWith('@') ? `https://t.me/${c.slice(1)}` : (process.env.REQUIRED_CHANNEL_LINK || null); };
+const subCache = new Map(); // userId -> { ok, at }
+const subState = { enabled: false, working: null, error: null };
+
+async function checkSubscription(api, userId, force = false) {
+  const ch = channelId();
+  subState.enabled = !!ch;
+  if (!ch || isAdmin(userId)) return true;
+  const c = subCache.get(userId);
+  if (!force && c && Date.now() - c.at < (c.ok ? 10 * 60e3 : 20e3)) return c.ok;
+  try {
+    const m = await api.getChatMember(ch, userId);
+    const ok = ['creator', 'administrator', 'member'].includes(m.status) || (m.status === 'restricted' && m.is_member);
+    subCache.set(userId, { ok, at: Date.now() });
+    subState.working = true; subState.error = null;
+    return ok;
+  } catch (e) {
+    // البوت ليس مشرفاً في القناة أو القناة غير موجودة: لا نقفل المنصة على الجميع، ونُظهر الخطأ في /health
+    subState.working = false; subState.error = e.description || e.message;
+    console.error('✖ فحص الاشتراك:', subState.error, '— أضف البوت مشرفاً في القناة', ch);
+    return true;
+  }
+}
+
 const referralLink = (userId) => `https://t.me/${process.env.BOT_USERNAME}?start=ref_${userId}`;
 const supportLink = () => (process.env.SUPPORT_USERNAME ? `https://t.me/${process.env.SUPPORT_USERNAME.replace('@', '').trim()}` : null);
 
@@ -59,11 +90,34 @@ function createBot() {
   const mainKeyboard = (userId) => {
     const kb = new InlineKeyboard().webApp('فتح المنصة', webapp()).row();
     if (supportLink()) kb.url('التواصل مع الدعم', supportLink()).row();
+    if (channelLink()) kb.url('قناة ثقة الرسمية', channelLink()).row();
     kb.switchInline('مشاركة رابط الإحالة مع جهات اتصالك', '').row();
     kb.text('رابط الإحالة الخاص بي', 'my_ref');
     if (isAdmin(userId)) kb.row().webApp('لوحة الإدارة', webapp('/admin'));
     return kb;
   };
+
+  bot.checkSubscription = (userId, force) => checkSubscription(bot.api, userId, force);
+  bot.subState = subState;
+  bot.channelLink = channelLink;
+
+  const subKeyboard = () => new InlineKeyboard().url('الاشتراك في قناة ثقة', channelLink()).row().text('اشتركت ✅ تحقّق', 'check_sub');
+  const askToSubscribe = (ctx) => ctx.reply(
+    'للمتابعة في منصة «ثقة» اشترك أولاً في قناتنا الرسمية على تيليغرام، فيها الإعلانات والمهام الجديدة وتحديثات المنصة.\n\nبعد الاشتراك اضغط «اشتركت ✅ تحقّق».',
+    { reply_markup: subKeyboard() });
+
+  const welcome = (ctx) => ctx.reply(
+    `أهلاً ${ctx.from.first_name || ''} في منصة «ثقة» 👋\n\n` +
+    'من «فتح المنصة» تتابع رصيدك وأرباحك واستثماراتك، وتجد أزرار الإيداع وسحب الأرباح التي توصلك بفريق الدعم مباشرة.',
+    { reply_markup: mainKeyboard(ctx.from.id) });
+
+  bot.callbackQuery('check_sub', async (ctx) => {
+    const ok = await checkSubscription(bot.api, ctx.from.id, true);
+    if (!ok) return ctx.answerCallbackQuery({ text: 'لم نجد اشتراكك بعد. اشترك في القناة ثم اضغط مرة أخرى.', show_alert: true });
+    await ctx.answerCallbackQuery({ text: 'تم التحقق ✅' });
+    await ctx.editMessageReplyMarkup({ reply_markup: undefined }).catch(() => {});
+    await welcome(ctx);
+  });
 
   bot.command('start', async (ctx) => {
     const payload = ctx.match || '';
@@ -72,11 +126,8 @@ function createBot() {
     if (created && referrerId) {
       bot.api.sendMessage(referrerId, `انضم ${ctx.from.first_name || 'عضو جديد'} إلى المنصة عبر رابطك. ستحصل على مكافأة الإحالة عندما يُكمل أول مهمة مقبولة.`).catch(() => {});
     }
-    await ctx.reply(
-      `أهلاً ${ctx.from.first_name || ''} في منصة «ثقة» 👋\n\n` +
-      'من «فتح المنصة» تتابع رصيدك وأرباحك واستثماراتك، وتجد أزرار الإيداع وسحب الأرباح التي توصلك بفريق الدعم مباشرة.',
-      { reply_markup: mainKeyboard(ctx.from.id) }
-    );
+    if (!(await checkSubscription(bot.api, ctx.from.id))) return askToSubscribe(ctx);
+    return welcome(ctx);
   });
 
   bot.callbackQuery('my_ref', async (ctx) => {
@@ -175,11 +226,17 @@ function createBot() {
   };
 
   // إعلان لكل الأعضاء النشطين (عند نشر مشروع أو مهمة) بمعدل آمن
-  bot.broadcast = async (text, hash, vipOnly = false) => {
+  // extra = { text, url } زر رابط إضافي (مثل رابط المهمة) يظهر فوق زر المنصة
+  bot.broadcast = async (text, hash, vipOnly = false, extra = null) => {
     const ids = db.prepare(`SELECT id FROM users WHERE status='active'${vipOnly ? ' AND vip=1' : ''}`).all().map((r) => r.id);
     let sent = 0;
+    const kb = () => {
+      const k = new InlineKeyboard();
+      if (extra?.url) k.url(extra.text || 'فتح الرابط', extra.url).row();
+      return k.webApp('عرض في المنصة', webapp(hash));
+    };
     for (const id of ids) {
-      await bot.api.sendMessage(id, text, { reply_markup: new InlineKeyboard().webApp('عرض في المنصة', webapp(hash)) })
+      await bot.api.sendMessage(id, text, { reply_markup: kb() })
         .then(() => sent++).catch(() => {});
       await new Promise((r) => setTimeout(r, 60));
     }

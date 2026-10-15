@@ -55,7 +55,7 @@ function startTunnel(port) {
 (async () => {
   const port = Number(process.env.PORT || 3000);
   const bot = createBot();
-  const status = { version: '3.2', server: 'ok', telegram: 'connecting', error: null, bot: null, webapp: null, port };
+  const status = { version: '3.4', server: 'ok', telegram: 'connecting', error: null, bot: null, webapp: null, port };
 
   // الخادم يبدأ أولاً حتى يعمل الرابط حتى لو فشل الاتصال بتيليغرام
   const app = createServer(bot, status);
