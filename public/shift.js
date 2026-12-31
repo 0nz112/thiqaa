@@ -35,7 +35,7 @@ window.ShiftCheck = (()=>{
       const c=fix.coords;
       if(!(c.accuracy>0&&c.accuracy<=100))throw Error();
       error='Allow front camera access in Telegram and try again.';
-      j.note.textContent='Face the front camera…';
+      j.note.textContent='جاري التحميل';
       j.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{exact:'user'},width:{ideal:1080}}});
       check(j);
       const v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=j.stream;
