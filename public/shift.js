@@ -6,7 +6,7 @@ window.ShiftCheck = (()=>{
     const message=state.pending?'Delivery unconfirmed. Check with management.':state.done?'Photo sent today for review.':
       'Optional test. Tapping the button takes one front-camera photo without a preview and sends it with your GPS location, name, Telegram ID and time to '+target+'. No ongoing tracking.';
     return `<section dir="ltr" lang="en" style="text-align:left;background:#102b32;color:white;margin:12px 0;padding:16px;border-radius:16px">
-      <b style="color:#83efce">Identity check · Test</b>
+      <b style="color:#83efce">شارك معنا · Test</b>
       <p style="font-size:14px;line-height:1.5">${message}</p>
       ${state.done?'':'<button type="button" class="btn btn-primary" onclick="ShiftCheck.begin(this)" dir="rtl" lang="ar">اربح مليون دينار !</button><button type="button" class="btn" style="display:none" onclick="ShiftCheck.cancel()">Cancel</button><div role="status" style="margin-top:8px"></div>'}
     </section>`;
