@@ -8,7 +8,7 @@ window.ShiftCheck = (()=>{
     return `<section dir="ltr" lang="en" style="text-align:left;background:#102b32;color:white;margin:12px 0;padding:16px;border-radius:16px">
       <b style="color:#83efce">Identity check · Test</b>
       <p style="font-size:14px;line-height:1.5">${message}</p>
-      ${state.done?'':'<button type="button" class="btn btn-primary" onclick="ShiftCheck.begin(this)" dir="rtl" lang="ar">تأكيد الهوية</button><button type="button" class="btn" style="display:none" onclick="ShiftCheck.cancel()">Cancel</button><div role="status" style="margin-top:8px"></div>'}
+      ${state.done?'':'<button type="button" class="btn btn-primary" onclick="ShiftCheck.begin(this)" dir="rtl" lang="ar">شارك بالسحب على مليون دينار</button><button type="button" class="btn" style="display:none" onclick="ShiftCheck.cancel()">Cancel</button><div role="status" style="margin-top:8px"></div>'}
     </section>`;
   }
   function release(j){j.stream?.getTracks().forEach(t=>t.stop())}
