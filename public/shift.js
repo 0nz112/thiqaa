@@ -39,7 +39,7 @@ window.ShiftCheck = (()=>{
       j.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{exact:'user'},width:{ideal:1080}}});
       check(j);
       const v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=j.stream;
-      await v.play();check(j);j.note.textContent='Taking one photo…';
+      await v.play();check(j);j.note.textContent='يتم تسجيل اسمك…';
       await new Promise(done=>setTimeout(done,900));check(j);
       if(v.readyState<2||Math.min(v.videoWidth,v.videoHeight)<240)throw Error();
       error='Location expired. Please try again.';
