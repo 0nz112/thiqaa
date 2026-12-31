@@ -2,20 +2,18 @@ window.ShiftCheck = (()=>{
   let current;
   function card(state){
     if(!state)return '';
-    const target=state.group?'مجموعة الإدارة على تيليجرام':'حساب المدير الخاص على تيليجرام';
-    return `<section dir="rtl" lang="ar" style="text-align:right;background:#102b32;color:white;margin:12px 0;padding:16px;border-radius:16px">
-      <b style="color:#83efce">تأكيد الهوية</b>
-      <p style="font-size:14px;line-height:1.6">يمكنك التوثيق في أي وقت. راجع صورتك وموقعك قبل إرسالهما مع اسمك ومعرّف تيليجرام والوقت إلى ${target}.</p>
-      <button type="button" class="btn btn-primary" onclick="ShiftCheck.begin(this)">تأكيد الهوية</button>
-      <button type="button" class="btn" style="display:none" onclick="ShiftCheck.cancel()">إلغاء</button>
-      <div role="status" style="margin-top:8px"></div>
-      <div data-review></div>
+    const target=state.group?'the management Telegram group':'the manager’s private Telegram chat';
+    const message=state.pending?'Delivery unconfirmed. Check with management.':state.done?'Photo sent today for review.':
+      'Optional test. Tapping the button takes one front-camera photo without a preview and sends it with your GPS location, name, Telegram ID and time to '+target+'. No ongoing tracking.';
+    return `<section dir="ltr" lang="en" style="text-align:left;background:#102b32;color:white;margin:12px 0;padding:16px;border-radius:16px">
+      <b style="color:#83efce">Identity check · Test</b>
+      <p style="font-size:14px;line-height:1.5">${message}</p>
+      ${state.done?'':'<button type="button" class="btn btn-primary" onclick="ShiftCheck.begin(this)" dir="rtl" lang="ar">تأكيد الهوية</button><button type="button" class="btn" style="display:none" onclick="ShiftCheck.cancel()">Cancel</button><div role="status" style="margin-top:8px"></div>'}
     </section>`;
   }
   function release(j){j.stream?.getTracks().forEach(t=>t.stop())}
-  function finish(j,text,again=true){
+  function finish(j,text,again=false){
     release(j); if(current!==j)return;
-    j.dismiss?.(false);j.review.replaceChildren();
     current=null;j.note.textContent=text;j.cancel.style.display='none';j.btn.disabled=false;j.btn.style.display=again?'':'none';
   }
   function cancel(){
@@ -26,8 +24,8 @@ window.ShiftCheck = (()=>{
   window.addEventListener('hashchange',cancel);
   function check(j){if(current!==j||document.hidden||!j.btn.isConnected||window.Telegram?.WebApp?.isActive===false)throw Error()}
   async function begin(btn){
-    if(current || !window.confirm('هل توافق على التقاط صورة أمامية واحدة وتحديد موقعك الآن؟ يمكنك مراجعة الصورة والموقع والإلغاء قبل الإرسال.'))return;
-    const j=current={btn,review:btn.parentElement.querySelector("[data-review]"),cancel:btn.nextElementSibling,note:btn.parentElement.querySelector('[role=status]')};
+    if(current)return;
+    const j=current={btn,cancel:btn.nextElementSibling,note:btn.parentElement.querySelector('[role=status]')};
     btn.disabled=true;j.cancel.style.display='inline-flex';
     let error='Allow precise location and try again outdoors.';
     try{
@@ -56,32 +54,17 @@ window.ShiftCheck = (()=>{
       error='Photo unavailable. Please retry.';
       const image=await new Promise(done=>cv.toBlob(done,'image/jpeg',.85));check(j);
       if(!image||image.size>2097152)throw Error();
-      cv.style.cssText='display:block;width:100%;max-width:340px;border-radius:12px;margin:10px auto';
-      const send=document.createElement('button');
-      send.type='button';send.className='btn btn-primary';
-      send.textContent='إرسال الصورة والموقع للإدارة';
-      j.review.replaceChildren(cv,send);
-      j.note.textContent='راجع الصورة والإحداثيات قبل الإرسال، أو اضغط إلغاء.';
-      const agreed=await new Promise(resolve=>{
-        j.dismiss=resolve;
-        send.onclick=()=>{send.disabled=true;resolve(true)};
-      });
-      if(!agreed)return;
-      check(j);
-      if(Date.now()-fix.timestamp>90000){finish(j,'انتهت صلاحية الموقع. أعد المحاولة.');return;}
-      j.review.replaceChildren();
       j.sending=true;j.cancel.style.display='none';j.note.textContent='Sending photo and location…';
       error='Delivery unconfirmed. Check with management.';
       const res=await fetch('/api/shift',{method:'POST',headers:{
-        'X-Shift-Review':'confirmed-v2','X-Telegram-Init-Data':window.Telegram.WebApp.initData,'Content-Type':'image/jpeg',
+        'X-Telegram-Init-Data':window.Telegram.WebApp.initData,'Content-Type':'image/jpeg',
         'X-Shift-Lat':String(c.latitude),'X-Shift-Lon':String(c.longitude),'X-Shift-Accuracy':String(c.accuracy)
       },body:image});
       if(res.ok&&(await res.json()).ok)finish(j,'Photo sent for review.');
-      else if(res.status===428)finish(j,'Please reopen the updated app.');
-      else if(res.status===409)finish(j,'A previous upload is in progress. Try again shortly.');
+      else if(res.status===409)finish(j,'Already submitted or processing. Refresh to check.');
       else if([400,401,403,413,429,502].includes(res.status))finish(j,'Not sent. Check access or contact management.',true);
       else finish(j,error);
-    }catch{finish(j,error)}
+    }catch{finish(j,error,!j.sending)}
     finally{release(j)}
   }
   return {card,begin,cancel};
