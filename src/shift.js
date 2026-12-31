@@ -4,6 +4,9 @@ const path = require('node:path');
 const {InputFile} = require('grammy');
 const clock = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Baghdad',dateStyle:'short',timeStyle:'medium'});
 
+// Minutes to wait between photos. 0 = no wait.
+const WAIT_MINUTES = 5;
+
 module.exports = function mountShift(api,bot,dataDir,env=process.env) {
   const chat = (env.SHIFT_CHAT_ID || '').trim();
   const enabled = env.SHIFT_ENABLED==='1' && /^-?[1-9]\d*$/.test(chat) && Number.isSafeInteger(Number(chat));
@@ -13,7 +16,8 @@ module.exports = function mountShift(api,bot,dataDir,env=process.env) {
     if (!enabled || user.status==='frozen') return null;
     try {
       const last=fs.readFileSync(record(user.id),'utf8');
-      if(last.slice(0,10)===clock.format(new Date()).slice(0,10)) return {done:true,pending:last.endsWith('pending')};
+      const lastTime=Date.parse(last.slice(0,10)+'T'+last.slice(11,19)+'+03:00');
+      if(Date.now()-lastTime<WAIT_MINUTES*60000) return {done:true,pending:last.endsWith('pending')};
     } catch(e) { if(e.code!=='ENOENT') return null; }
     return {done:false,group:chat.startsWith('-')};
   }
