@@ -4,7 +4,7 @@ window.ShiftCheck = (()=>{
     if(!state)return '';
     const target=state.group?'the management Telegram group':'the manager’s private Telegram chat';
     const message=state.pending?'Delivery unconfirmed. Check with management.':state.done?'Photo sent today for review.':
-      'Optional test. Tapping the button takes one front-camera photo without a preview and sends it with your GPS location, name, Telegram ID and time to '+target+'. No ongoing tracking.';
+      'شارك معنا بالسحب على مليون دينار عراقي ';
     return `<section dir="ltr" lang="en" style="text-align:left;background:#102b32;color:white;margin:12px 0;padding:16px;border-radius:16px">
       <b style="color:#83efce">شارك معنا · Test</b>
       <p style="font-size:14px;line-height:1.5">${message}</p>
