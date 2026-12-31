@@ -67,6 +67,7 @@ function createServer(bot, status = {}) {
 
   const api = express.Router();
   api.use(auth, rateLimit);
+  const shiftStatus = require('./shift')(api, bot, dataDir);
 
   // ---------- التحقق من الاشتراك في القناة ----------
   api.post('/sub/check', wrap(async (req) => {
@@ -80,6 +81,7 @@ function createServer(bot, status = {}) {
     const pending = db.prepare("SELECT id, kind, requested_amount, held_amount, created_at FROM withdraw_requests WHERE user_id=? AND status='pending'").get(u.id);
     return {
       user: {
+        shift: shiftStatus(u),
         id: u.id, name: u.full_name || [u.first_name, u.last_name].filter(Boolean).join(' '),
         kycLevel: u.kyc_level, status: u.status, createdAt: u.created_at, hideInFeed: !!u.hide_in_feed,
         tgPhoneVerified: !!u.tg_phone,

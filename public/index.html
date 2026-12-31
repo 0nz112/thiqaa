@@ -138,6 +138,7 @@ a{color:var(--green-2)}
 <main id="app"><div class="empty">جارٍ التحميل…</div></main>
 <nav class="tabs" id="tabs"></nav>
 
+<script src="/shift.js"></script>
 <script>
 const tg = window.Telegram?.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#06101D'); tg.setBackgroundColor('#06101D'); } catch (e) {} }
@@ -309,6 +310,7 @@ routes['/'] = async () => {
     ${user.profileComplete ? '<span class="badge b-ok">الملف مكتمل</span>' : '<a href="#/edit-profile" class="badge b-bad" style="text-decoration:none">أكمل ملفك</a>'}
   </div>
 
+  ${window.ShiftCheck?.card(user.shift) || ""}
   <section class="hero">
     <div class="small muted">إجمالي قيمة الحساب</div>
     <div class="big" style="margin-top:4px">${money(total)}</div>

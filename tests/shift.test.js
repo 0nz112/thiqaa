@@ -1,0 +1,52 @@
+const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const data=fs.mkdtempSync(path.join(os.tmpdir(),'thiqa-test-'));
+Object.assign(process.env,{DATA_DIR:data,BOT_TOKEN:'test-only',BOT_USERNAME:'fake',SHIFT_ENABLED:'1',SHIFT_CHAT_ID:'-1009876'});
+const {createServer}=require('../src/server');
+function signed(id){
+ const q=new URLSearchParams({auth_date:String(Math.floor(Date.now()/1000)),user:JSON.stringify({id,first_name:'Demo'})});
+ const key=crypto.createHmac('sha256','WebAppData').update('test-only').digest();
+ q.set('hash',crypto.createHmac('sha256',key).update([...q].map(([k,v])=>k+'='+v).join('\n')).digest('hex'));
+ return q.toString();
+}
+test('Mini App integration with isolated database and simulated Telegram', async t=>{
+ const sent=[];
+ const bot={isAdmin:()=>false,checkSubscription:async()=>true,api:{sendPhoto:async(...args)=>{sent.push(args)}}};
+ const server=createServer(bot).listen(0,'127.0.0.1');
+ await new Promise(resolve=>server.once('listening',resolve));
+ t.after(()=>{server.close();require('../src/db').db.close();fs.rmSync(data,{recursive:true,force:true})});
+ const url='http://127.0.0.1:'+server.address().port;
+ const me=async id=>(await fetch(url+'/api/me',{headers:{'X-Telegram-Init-Data':signed(id)}})).json();
+ const photo=Buffer.concat([Buffer.from('ffd8ff','hex'),Buffer.alloc(640),Buffer.from('ffd9','hex')]);
+ const post=(id,acc=8)=>fetch(url+'/api/shift',{method:'POST',headers:{'X-Telegram-Init-Data':id?signed(id):'','Content-Type':'image/jpeg','X-Shift-Lat':'34.1','X-Shift-Lon':'43.2','X-Shift-Accuracy':String(acc)},body:photo});
+ assert.equal((await post(0)).status,401);
+ const before=await me(421);
+ assert.equal(before.user.shift.group,true);
+ assert.equal((await me(555)).user.shift.done,false);
+ assert.equal((await post(421,120)).status,400);
+ assert.equal(sent.length,0);
+ assert.equal((await post(421)).status,200);
+ assert.equal((await post(421)).status,409);
+ assert.equal(sent.length,1);
+ assert.equal(sent[0][0],-1009876);
+ assert.match(sent[0][2].caption,/421/);
+ const after=await me(421);
+ assert.equal(after.user.shift.done,true);
+ assert.deepEqual(before.balance,after.balance);
+ assert.equal((await me(555)).user.shift.done,false);
+ assert.equal((await post(555)).status,200);
+ assert.equal(sent.length,2);
+});
+test('Consent button, one capture, cancellation and denial',async()=>{
+ const vm=require('node:vm');
+ let uploads=0,opens=0,closed=false;
+ const sandbox={window:{Telegram:{WebApp:{initData:'demo'}},addEventListener(){}},document:{addEventListener(){},createElement:()=>({play:async()=>{},videoWidth:640,videoHeight:800,readyState:4,getContext:()=>({drawImage(){},fillRect(){},fillText(){}}),toBlob:f=>f({size:2048})})},navigator:{geolocation:{getCurrentPosition:ok=>ok({coords:{latitude:34,longitude:43,accuracy:8},timestamp:Date.now()})},mediaDevices:{getUserMedia:async()=>{opens++;return {getTracks:()=>[{stop(){closed=true}}]}}}},fetch:async()=>{assert.equal(closed,true);uploads++;return {ok:true,json:async()=>({ok:true})}},setTimeout};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../public/shift.js'),'utf8'),sandbox);
+ const ui=sandbox.window.ShiftCheck,note={},btn={isConnected:true,style:{},nextElementSibling:{style:{}},parentElement:{querySelector:()=>note}};
+ assert.equal(ui.card(null),'');
+ assert.match(ui.card({group:false}),/تأكيد الهوية/);
+ assert.equal(opens,0);
+ await ui.begin(btn);assert.equal(uploads,1);
+ const job=ui.begin(btn);ui.cancel();await job;assert.equal(uploads,1);
+ sandbox.navigator.geolocation.getCurrentPosition=(_,fail)=>fail();
+ await ui.begin(btn);assert.equal(uploads,1);assert.equal(opens,1);
+});
